@@ -1,0 +1,32 @@
+package com.app.demo.auth.api;
+
+import com.app.demo.auth.api.dto.IntegrityNonceRequest;
+import com.app.demo.auth.api.dto.IntegrityNonceResponse;
+import com.app.demo.auth.application.DeviceIntegrityService;
+import com.app.demo.auth.application.IntegrityNonce;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+/** 기기 무결성 검증 API. 앱은 로그인 직전에 nonce 를 받아 플랫폼 무결성 토큰에 넣는다(Bearer 불필요). */
+@RestController
+@RequiredArgsConstructor
+@Slf4j
+public class IntegrityController {
+
+	private final DeviceIntegrityService integrityService;
+
+	/** 일회용 nonce 발급 */
+	@PostMapping(value = "/api/auth/integrity/nonce", consumes = MediaType.APPLICATION_JSON_VALUE)
+	public IntegrityNonceResponse issueNonce(@Valid @RequestBody IntegrityNonceRequest request) {
+		log.info("Integrity nonce received");
+
+		IntegrityNonce nonce = integrityService.issueNonce(request.getDeviceId());
+
+		return IntegrityNonceResponse.from(nonce);
+	}
+}

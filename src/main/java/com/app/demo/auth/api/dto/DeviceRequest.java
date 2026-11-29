@@ -1,6 +1,8 @@
 package com.app.demo.auth.api.dto;
 
+import com.app.demo.auth.domain.IntegrityProof;
 import com.app.demo.user.domain.DeviceInfo;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import java.util.Objects;
 import lombok.AccessLevel;
@@ -42,10 +44,19 @@ public class DeviceRequest {
 	@Size(max = 128)
 	private final @Nullable String deviceSecret;
 
+	/** 기기 무결성 증명(Play Integrity / App Attest). 아직 선택값이다 */
+	@Valid
+	private final @Nullable IntegrityRequest integrity;
+
 	/** 도메인 값 객체로 변환. 누락된 필수값은 빈 문자열로 넘겨 {@link DeviceInfo} 가 거부하게 한다. */
 	public DeviceInfo toDomain() {
 		String requiredDeviceId = Objects.toString(deviceId, "");
 		String requiredPlatform = Objects.toString(platform, "");
 		return DeviceInfo.of(requiredDeviceId, requiredPlatform, osVersion, deviceModel, appVersion);
+	}
+
+	/** 무결성 증명을 보내지 않았으면 null */
+	public @Nullable IntegrityProof integrityProof() {
+		return integrity == null ? null : integrity.toDomain();
 	}
 }

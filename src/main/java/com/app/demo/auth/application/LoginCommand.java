@@ -1,5 +1,6 @@
 package com.app.demo.auth.application;
 
+import com.app.demo.auth.domain.IntegrityProof;
 import com.app.demo.user.domain.DeviceInfo;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -21,4 +22,7 @@ public class LoginCommand {
 
 	/** 등록 기기임을 증명하는 비밀키(이전 로그인 완료 때 발급). 없으면 OTP 를 생략하지 않는다 */
 	private final @Nullable String deviceSecret;
+
+	/** 기기 무결성 증명. 보내지 않았으면 null */
+	private final @Nullable IntegrityProof integrity;
 }

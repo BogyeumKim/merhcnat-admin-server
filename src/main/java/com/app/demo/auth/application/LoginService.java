@@ -39,6 +39,7 @@ public class LoginService {
 	private final ChallengeService challenges;
 	private final LoginCompletion completion;
 	private final PasswordChangePolicy passwordChangePolicy;
+	private final DeviceIntegrityService integrity;
 
 	/** id/pw 가 맞으면 다음 단계(로그인 완료 / OTP 필요 / 비밀번호 변경 필요)를 반환한다. */
 	public LoginStep login(LoginCommand cmd) {
@@ -46,6 +47,9 @@ public class LoginService {
 		String maskedUserId = IdMasking.mask(cmd.getUserId());
 		String deviceIdHash = Sha256.hex(device.getDeviceId());
 		AuthAuditContext.subject(maskedUserId, deviceIdHash);
+
+		// ── [0단계] 기기 무결성: id/pw 보다 먼저 확인해 차단 기기는 아이디 존재·시도 횟수에 닿지 않는다 ──
+		integrity.check(device, cmd.getIntegrity());
 
 		// ── [1단계] 계정: id/pw → 이용 가능 → 로그인 유형 ──
 		User user = authenticate(cmd.getUserId(), cmd.getPassword());

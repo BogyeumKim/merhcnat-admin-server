@@ -44,6 +44,7 @@ public class LoginRequest {
 				.password(password)
 				.device(deviceInfo)
 				.deviceSecret(deviceOrMissing.getDeviceSecret())
+				.integrity(deviceOrMissing.integrityProof())
 				.create();
 	}
 }

@@ -25,7 +25,8 @@ class LogbookMaskingTest {
 
 	private static final String LOGIN_BODY = """
 			{"userId":"logbook_test","password":"Plain1234!","deviceSecret":"secret-value-xyz",
-			 "device":{"deviceId":"logbook-device","platform":"IOS"}}
+			 "device":{"deviceId":"logbook-device","platform":"IOS",
+			 "integrity":{"token":"integrity-token-xyz","nonce":"integrity-nonce-xyz"}}}
 			""";
 
 	@Autowired
@@ -38,7 +39,7 @@ class LogbookMaskingTest {
 	PasswordService passwordService;
 
 	@Test
-	@DisplayName("요청 본문의 password·deviceSecret 은 로그에 원문 대신 **** 로 남는다")
+	@DisplayName("요청 본문의 password·deviceSecret·무결성 token·nonce 는 로그에 원문 대신 **** 로 남는다")
 	void masksSensitiveBodyFields(CapturedOutput output) throws Exception {
 		mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(LOGIN_BODY));
 
@@ -46,6 +47,8 @@ class LogbookMaskingTest {
 		assertThat(logs).contains("logbook_test");
 		assertThat(logs).doesNotContain("Plain1234!");
 		assertThat(logs).doesNotContain("secret-value-xyz");
+		assertThat(logs).doesNotContain("integrity-token-xyz");
+		assertThat(logs).doesNotContain("integrity-nonce-xyz");
 		assertThat(logs).contains("****");
 	}
 }

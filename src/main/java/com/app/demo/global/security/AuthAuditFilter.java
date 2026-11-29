@@ -16,7 +16,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * 인증 감사 로그: 인증 관련 요청 1건당 결과를 {@code AUTH_AUDIT} 로거에 한 줄로 남긴다.
- * <pre>event=LOGIN result=MFA_REQUIRED status=200 user=mfa**ll ip=10.0.0.1 device=3fa2b1c9</pre>
+ * <pre>event=LOGIN result=MFA_REQUIRED status=200 user=mfa**ll ip=10.0.0.1 device=3fa2b1c9 integrity=UNVERIFIED</pre>
  * 시각은 로그 패턴이 붙인다. 비밀번호·OTP·토큰·연락처·기기 비밀키는 절대 남기지 않는다.
  * Spring Security 필터보다 바깥에서 동작해 401(토큰 없음)까지 기록하고, IP 는 프록시 뒤에서도
  * {@code server.forward-headers-strategy: framework} 로 X-Forwarded-For 가 반영된 값을 쓴다.
@@ -28,6 +28,7 @@ public class AuthAuditFilter extends OncePerRequestFilter {
 
 	private static final Map<String, String> EVENTS = Map.of(
 			"POST /api/auth/login", "LOGIN",
+			"POST /api/auth/integrity/nonce", "INTEGRITY_NONCE",
 			"POST /api/auth/otp/send", "OTP_SEND",
 			"POST /api/auth/otp/verify", "OTP_VERIFY",
 			"POST /api/auth/password/temp", "PASSWORD_TEMP",
@@ -46,9 +47,10 @@ public class AuthAuditFilter extends OncePerRequestFilter {
 			chain.doFilter(request, response);
 		} finally {
 			int status = response.getStatus();
-			log.info("event={} result={} status={} user={} ip={} device={}", event(request),
+			log.info("event={} result={} status={} user={} ip={} device={} integrity={}", event(request),
 					resultCode(request, status), status, attribute(request, AuthAuditContext.USER),
-					request.getRemoteAddr(), attribute(request, AuthAuditContext.DEVICE));
+					request.getRemoteAddr(), attribute(request, AuthAuditContext.DEVICE),
+					attribute(request, AuthAuditContext.INTEGRITY));
 		}
 	}
 

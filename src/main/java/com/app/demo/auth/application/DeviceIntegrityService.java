@@ -1,0 +1,80 @@
+package com.app.demo.auth.application;
+
+import com.app.demo.auth.config.IntegrityProperties;
+import com.app.demo.auth.domain.DeviceIntegrityVerifier;
+import com.app.demo.auth.domain.IntegrityMode;
+import com.app.demo.auth.domain.IntegrityNonceStore;
+import com.app.demo.auth.domain.IntegrityProof;
+import com.app.demo.auth.domain.IntegrityVerdict;
+import com.app.demo.auth.domain.policy.IntegrityPolicy;
+import com.app.demo.global.exception.BusinessException;
+import com.app.demo.global.exception.ErrorCode;
+import com.app.demo.global.security.AuthAuditContext;
+import com.app.demo.global.security.Sha256;
+import com.app.demo.user.domain.DeviceInfo;
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.util.Base64;
+import java.util.Optional;
+import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
+import org.springframework.stereotype.Service;
+
+/**
+ * 기기 무결성(루팅·탈옥·변조 앱) 검증.
+ * 앱은 로그인 직전에 nonce 를 받아 플랫폼 무결성 토큰에 넣고, 로그인 요청 device.integrity 로 보낸다.
+ * 결과는 감사 로그에 남기고, 차단 여부는 설정 모드(OFF / AUDIT / ENFORCE)로 정한다.
+ */
+@Service
+@RequiredArgsConstructor
+public class DeviceIntegrityService {
+
+	private static final SecureRandom RANDOM = new SecureRandom();
+	private static final int NONCE_BYTES = 32;
+
+	private final IntegrityNonceStore nonces;
+	private final DeviceIntegrityVerifier verifier;
+	private final IntegrityProperties props;
+
+	/** 이 기기에서만 한 번 쓸 수 있는 nonce 를 발급한다. */
+	public IntegrityNonce issueNonce(String deviceId) {
+		String nonce = newNonce();
+		long ttlSeconds = props.getNonceTtlSeconds();
+		nonces.save(nonce, Sha256.hex(deviceId), Duration.ofSeconds(ttlSeconds));
+		return IntegrityNonce.of(nonce, ttlSeconds);
+	}
+
+	/** 로그인 맨 앞에서 호출한다. ENFORCE 이고 FAILED·MISSING 이면 400 DEVICE_INSECURE. */
+	public void check(DeviceInfo device, @Nullable IntegrityProof proof) {
+		IntegrityMode mode = props.getMode();
+		if (mode == IntegrityMode.OFF) {
+			return;
+		}
+		IntegrityVerdict verdict = verdictOf(device, proof);
+		AuthAuditContext.integrity(verdict.name());
+		Optional<ErrorCode> rejection = IntegrityPolicy.check(mode, verdict);
+		if (rejection.isPresent()) {
+			throw new BusinessException(rejection.orElseThrow());
+		}
+	}
+
+	/** 정보 없음 → MISSING, nonce 가 없음·재사용·다른 기기 것 → FAILED, 그 외는 플랫폼 검증 결과 */
+	private IntegrityVerdict verdictOf(DeviceInfo device, @Nullable IntegrityProof proof) {
+		if (proof == null) {
+			return IntegrityVerdict.MISSING;
+		}
+		String requestDeviceIdHash = Sha256.hex(device.getDeviceId());
+		boolean nonceValid = nonces.consume(proof.getNonce()).filter(requestDeviceIdHash::equals).isPresent();
+		if (!nonceValid) {
+			return IntegrityVerdict.FAILED;
+		}
+		return verifier.verify(device.getPlatform(), proof);
+	}
+
+	/** 256bit 난수 → base64url(패딩 없음) */
+	private static String newNonce() {
+		byte[] bytes = new byte[NONCE_BYTES];
+		RANDOM.nextBytes(bytes);
+		return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+	}
+}

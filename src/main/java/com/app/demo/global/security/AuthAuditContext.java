@@ -14,6 +14,7 @@ public final class AuthAuditContext {
 	static final String USER = AuthAuditContext.class.getName() + ".user";
 	static final String DEVICE = AuthAuditContext.class.getName() + ".device";
 	static final String RESULT = AuthAuditContext.class.getName() + ".result";
+	static final String INTEGRITY = AuthAuditContext.class.getName() + ".integrity";
 
 	private static final int DEVICE_HASH_PREFIX = 8;
 
@@ -31,6 +32,11 @@ public final class AuthAuditContext {
 	/** 결과 code (SUCCESS / MFA_REQUIRED / PASSWORD_CHANGE_REQUIRED / 오류 code) */
 	public static void result(String code) {
 		put(RESULT, code);
+	}
+
+	/** 기기 무결성 검증 결과 (PASSED / FAILED / MISSING / UNVERIFIED). 토큰·nonce 값은 남기지 않는다 */
+	public static void integrity(String verdict) {
+		put(INTEGRITY, verdict);
 	}
 
 	private static void put(String name, String value) {

@@ -17,6 +17,9 @@ public enum AuthErrorCode implements ErrorCode {
 	LOGIN_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "LOGIN_NOT_ALLOWED", "로그인 권한이 없습니다."),
 	UNSUPPORTED_LOGIN_TYPE(HttpStatus.BAD_REQUEST, "UNSUPPORTED_LOGIN_TYPE", "지원하지 않는 인증 유형입니다."),
 
+	// 기기 무결성 (auth.integrity.mode = ENFORCE 일 때만)
+	DEVICE_INSECURE(HttpStatus.BAD_REQUEST, "DEVICE_INSECURE", "보안 위험이 있는 기기에서는 이용할 수 없습니다."),
+
 	// 로그인 세션 (Redis, 사용자당 최신 Access-Token 1개만 유효)
 	SESSION_EXPIRED(HttpStatus.UNAUTHORIZED, "SESSION_EXPIRED", "세션이 만료되었습니다. 다시 로그인해 주세요."),
 	SESSION_REPLACED(HttpStatus.UNAUTHORIZED, "SESSION_REPLACED", "다른 기기에서 로그인되어 로그아웃되었습니다."),

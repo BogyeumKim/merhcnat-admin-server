@@ -50,6 +50,9 @@ auth:
   password-expire-days: 90     # 마지막 비밀번호 변경 후 이 일수가 지나면 변경 필수(건너뛰기 불가)
   session-idle-minutes: 15     # 마지막 요청 후 이 시간 동안 활동이 없으면 세션 만료(Access-Token 만료가 절대 상한)
   max-fail-count: 5            # user.password_fail_count 가 이 값에 도달하면 로그인 차단(관리자 해제). id/pw·OTP 오류 합산
+  integrity:                   # 기기 무결성(루팅·탈옥) 검증. 실제 검증기(Play Integrity / App Attest)가 붙기 전에는 결과가 UNVERIFIED
+    mode: AUDIT                #   OFF(검증 안 함) / AUDIT(감사 로그만) / ENFORCE(FAILED·MISSING 이면 400 DEVICE_INSECURE)
+    nonce-ttl-seconds: 300     #   POST /api/auth/integrity/nonce 로 받은 일회용 nonce 유효시간
 
 otp:
   length: 6                    # SMS/카카오 OTP 자릿수
@@ -62,7 +65,7 @@ otp:
 app-status:
   maintenance-path-prefix: /api/   # 점검(503) 적용 경로. /api/ = 로그인 전후 전체, /api/auth/ 로 바꾸면 로그인 단계만
 
-# 요청·응답 로그. 비밀번호와 토큰류(Access·챌린지·기기 비밀키·푸시 토큰)는 값을 가려 남긴다(키 이름은 남긴다). OTP 는 짧게 만료되는 일회용 값이라 남긴다.
+# 요청·응답 로그. 비밀번호와 토큰류(Access·챌린지·기기 비밀키·푸시 토큰·무결성 토큰·nonce)는 값을 가려 남긴다(키 이름은 남긴다). OTP 는 짧게 만료되는 일회용 값이라 남긴다.
 logbook:
   format:
     style: json
@@ -80,3 +83,5 @@ logbook:
       - accessToken
       - challengeToken
       - expoPushToken
+      - token                  # 기기 무결성 토큰(device.integrity.token)
+      - nonce                  # 무결성 nonce(요청·응답)
