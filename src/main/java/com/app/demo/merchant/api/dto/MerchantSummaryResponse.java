@@ -8,8 +8,8 @@ import lombok.Getter;
 
 /**
  * 그룹·대리점 계정의 가맹점 합계.
- * totalCount = 범위 안 전체 가맹점, activeCount = 이용 중, features.*.totalCount = 그 기능이 있는 결제 유형의 가맹점(정지·미사용 포함),
- * features.*.availableCount = 지금 쓸 수 있는 가맹점.
+ * totalCount = 범위 안 전체 가맹점, activeCount = 이용 중, features.{기능}.{available|unavailable|suspended|notApplicable} = 그 상태인 가맹점 수
+ * (기능마다 네 값의 합 = totalCount). 서버는 숫자만 주고, 메뉴 표시(활성·흐림·숨김·정지 문구)는 클라이언트가 이 숫자로 정한다.
  */
 @Getter
 @Builder(builderMethodName = "with", buildMethodName = "create")

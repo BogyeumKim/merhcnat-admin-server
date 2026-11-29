@@ -17,7 +17,8 @@ import lombok.experimental.UtilityClass;
  *   <li>결제 유형에 없는 기능(유형 NULL·미정의 포함) → notApplicable. 단말기·키오스크의 결제 요청 기능은 항상 여기.
  *       정지 가맹점이어도 없는 기능은 메뉴 자체를 숨겨야 하므로 정지보다 먼저 본다.</li>
  *   <li>가맹점 정지(use_flg ≠ 0·NULL) → suspended</li>
- *   <li>기능 플래그(SMS·카카오 = sms_flg, 키인 = keyin_flg) ≠ 0·NULL → unavailable, 0 → available. 현금영수증은 플래그가 없어 available.</li>
+ *   <li>기능 플래그(SMS·카카오 = sms_flg, 키인 = keyin_flg) ≠ 0·NULL → unavailable, 0 → available.
+ *       현금영수증·거래 취소 요청은 플래그가 없어 available.</li>
  * </ol>
  * 집계·목록 필터의 SQL 조건(MerchantFeatureSql)도 같은 순서를 따르고, 테스트로 결과가 같은지 확인한다.
  */
@@ -49,7 +50,7 @@ public class MerchantFeaturePolicy {
 		return switch (feature) {
 			case SMS_REQUEST, KAKAO_REQUEST -> merchant.smsEnabled();
 			case KEYIN_REQUEST -> merchant.keyinEnabled();
-			case CASH_RECEIPT -> true;
+			case CASH_RECEIPT, CANCEL_REQUEST -> true;
 		};
 	}
 }

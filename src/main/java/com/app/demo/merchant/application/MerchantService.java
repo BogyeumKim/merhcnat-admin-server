@@ -3,9 +3,9 @@ package com.app.demo.merchant.application;
 import com.app.demo.global.exception.BusinessException;
 import com.app.demo.global.security.UserRole;
 import com.app.demo.merchant.config.MerchantFeatureProperties;
-import com.app.demo.merchant.domain.FeatureCount;
 import com.app.demo.merchant.domain.FeatureRules;
 import com.app.demo.merchant.domain.FeatureState;
+import com.app.demo.merchant.domain.FeatureStateCounts;
 import com.app.demo.merchant.domain.Merchant;
 import com.app.demo.merchant.domain.MerchantFeature;
 import com.app.demo.merchant.domain.MerchantPage;
@@ -80,9 +80,9 @@ public class MerchantService {
 	}
 
 	private static MerchantSummary emptySummary() {
-		Map<MerchantFeature, FeatureCount> features = new EnumMap<>(MerchantFeature.class);
+		Map<MerchantFeature, FeatureStateCounts> features = new EnumMap<>(MerchantFeature.class);
 		for (MerchantFeature feature : MerchantFeature.values()) {
-			features.put(feature, new FeatureCount(0, 0));
+			features.put(feature, FeatureStateCounts.ZERO);
 		}
 		return new MerchantSummary(0, 0, features);
 	}

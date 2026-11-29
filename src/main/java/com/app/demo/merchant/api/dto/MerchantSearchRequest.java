@@ -34,7 +34,7 @@ public class MerchantSearchRequest {
 	@Pattern(regexp = "active|suspended")
 	private final @Nullable String status;
 
-	@Pattern(regexp = "smsRequest|kakaoRequest|keyinRequest|cashReceipt")
+	@Pattern(regexp = "smsRequest|kakaoRequest|keyinRequest|cashReceipt|cancelRequest")
 	private final @Nullable String feature;
 
 	@Pattern(regexp = "available|unavailable|suspended|notApplicable")

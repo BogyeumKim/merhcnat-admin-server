@@ -1,8 +1,8 @@
 package com.app.demo.merchant.infrastructure.persistence;
 
-import com.app.demo.merchant.domain.FeatureCount;
 import com.app.demo.merchant.domain.FeatureRules;
 import com.app.demo.merchant.domain.FeatureState;
+import com.app.demo.merchant.domain.FeatureStateCounts;
 import com.app.demo.merchant.domain.Merchant;
 import com.app.demo.merchant.domain.MerchantFeature;
 import com.app.demo.merchant.domain.MerchantPage;
@@ -40,7 +40,8 @@ class MerchantRepositoryImpl implements MerchantRepository {
 	}
 
 	/**
-	 * 범위 안 가맹점을 한 번 훑어 조건부 합계(SUM(CASE WHEN …))로 센다. 하위 가맹점이 수천 개여도 행을 가져오지 않고
+	 * 범위 안 가맹점을 한 번 훑어 기능×상태마다 조건부 합계(SUM(CASE WHEN …))로 센다.
+	 * 상태 조건은 서로 겹치지 않고 빠짐없이 나뉘므로 기능마다 네 값의 합이 전체 수와 같다. 하위 가맹점이 수천 개여도 행을 가져오지 않고
 	 * 숫자 몇 개만 돌려받으므로 가볍다(범위 컬럼 인덱스를 타면 범위 안 행만 읽는다).
 	 */
 	@Override
@@ -49,17 +50,22 @@ class MerchantRepositoryImpl implements MerchantRepository {
 		columns.add("COUNT(*) AS " + TOTAL);
 		columns.add(sumWhen(MerchantFeatureSql.active()) + " AS " + ACTIVE);
 		for (MerchantFeature feature : MerchantFeature.values()) {
-			columns.add(sumWhen(MerchantFeatureSql.condition(feature, FeatureState.AVAILABLE, rules)) + " AS " + availableAlias(feature));
-			columns.add(sumWhen(MerchantFeatureSql.applicable(feature, rules)) + " AS " + totalAlias(feature));
+			for (FeatureState state : FeatureState.values()) {
+				columns.add(sumWhen(MerchantFeatureSql.condition(feature, state, rules)) + " AS " + alias(feature, state));
+			}
 		}
 		QueryWrapper<MerchantEntity> query = Wrappers.query();
 		query.select(columns.toArray(String[]::new));
 		applyScope(query.lambda(), scope);
 		Map<String, Object> row = mapper.selectMaps(query).stream().findFirst().orElse(Map.of());
 
-		Map<MerchantFeature, FeatureCount> features = new EnumMap<>(MerchantFeature.class);
+		Map<MerchantFeature, FeatureStateCounts> features = new EnumMap<>(MerchantFeature.class);
 		for (MerchantFeature feature : MerchantFeature.values()) {
-			features.put(feature, new FeatureCount(number(row, availableAlias(feature)), number(row, totalAlias(feature))));
+			features.put(feature, new FeatureStateCounts(
+					number(row, alias(feature, FeatureState.AVAILABLE)),
+					number(row, alias(feature, FeatureState.UNAVAILABLE)),
+					number(row, alias(feature, FeatureState.SUSPENDED)),
+					number(row, alias(feature, FeatureState.NOT_APPLICABLE))));
 		}
 		return new MerchantSummary(number(row, TOTAL), number(row, ACTIVE), features);
 	}
@@ -128,12 +134,9 @@ class MerchantRepositoryImpl implements MerchantRepository {
 		return "COALESCE(SUM(CASE WHEN " + condition + " THEN 1 ELSE 0 END), 0)";
 	}
 
-	private static String availableAlias(MerchantFeature feature) {
-		return feature.name().toLowerCase(Locale.ROOT) + "_available";
-	}
-
-	private static String totalAlias(MerchantFeature feature) {
-		return feature.name().toLowerCase(Locale.ROOT) + "_total";
+	/** 집계 열 이름(ex. sms_request__not_applicable) */
+	private static String alias(MerchantFeature feature, FeatureState state) {
+		return (feature.name() + "__" + state.name()).toLowerCase(Locale.ROOT);
 	}
 
 	/** 집계 결과(드라이버에 따라 Long·BigDecimal) → long. 범위가 비면 COUNT 0, 합계는 COALESCE 로 0 */

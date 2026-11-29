@@ -10,6 +10,7 @@ import java.util.Set;
  *   <li>SMS·카카오 요청: 설정값(지금 SMS = 키인결제, 카카오 = 온라인인증결제. 추후 키인·온라인·간편 모두로 확장 예정)</li>
  *   <li>키인 요청: 단말기·키오스크를 뺀 모든 유형</li>
  *   <li>현금영수증: 간편결제(자동 발행)만</li>
+ *   <li>거래 취소 요청: 단말기·키오스크를 뺀 모든 유형(단말기·키오스크는 단말기에서 바로 취소)</li>
  * </ul>
  */
 public record FeatureRules(Set<PaymentType> smsPaymentTypes, Set<PaymentType> kakaoPaymentTypes) {
@@ -24,7 +25,7 @@ public record FeatureRules(Set<PaymentType> smsPaymentTypes, Set<PaymentType> ka
 		return switch (feature) {
 			case SMS_REQUEST -> smsPaymentTypes;
 			case KAKAO_REQUEST -> kakaoPaymentTypes;
-			case KEYIN_REQUEST -> requestTypesOnly(EnumSet.allOf(PaymentType.class));
+			case KEYIN_REQUEST, CANCEL_REQUEST -> requestTypesOnly(EnumSet.allOf(PaymentType.class));
 			case CASH_RECEIPT -> EnumSet.of(PaymentType.EASY_PAY);
 		};
 	}

@@ -89,6 +89,7 @@ class MerchantApiTest {
 				.andExpect(jsonPath("$.features.kakaoRequest").value("notApplicable"))
 				.andExpect(jsonPath("$.features.keyinRequest").value("unavailable"))
 				.andExpect(jsonPath("$.features.cashReceipt").value("notApplicable"))
+				.andExpect(jsonPath("$.features.cancelRequest").value("available"))
 				.andExpect(jsonPath("$.companyNumber").doesNotExist());
 	}
 
@@ -110,10 +111,15 @@ class MerchantApiTest {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.totalCount").value(3))
 				.andExpect(jsonPath("$.activeCount").value(2))
-				.andExpect(jsonPath("$.features.smsRequest.availableCount").value(1))
-				.andExpect(jsonPath("$.features.smsRequest.totalCount").value(1))
-				.andExpect(jsonPath("$.features.cashReceipt.availableCount").value(0))
-				.andExpect(jsonPath("$.features.cashReceipt.totalCount").value(1));
+				.andExpect(jsonPath("$.features.smsRequest.available").value(1))
+				.andExpect(jsonPath("$.features.smsRequest.unavailable").value(0))
+				.andExpect(jsonPath("$.features.smsRequest.suspended").value(0))
+				.andExpect(jsonPath("$.features.smsRequest.notApplicable").value(2))
+				.andExpect(jsonPath("$.features.cashReceipt.suspended").value(1))
+				.andExpect(jsonPath("$.features.cashReceipt.notApplicable").value(2))
+				.andExpect(jsonPath("$.features.cancelRequest.available").value(1))
+				.andExpect(jsonPath("$.features.cancelRequest.suspended").value(1))
+				.andExpect(jsonPath("$.features.cancelRequest.notApplicable").value(1));
 
 		mvc.perform(auth(get("/api/merchants").param("feature", "smsRequest").param("featureState", "available"), L1_USER, UserRole.L1_VID))
 				.andExpect(status().isOk())
@@ -125,6 +131,11 @@ class MerchantApiTest {
 				.andExpect(jsonPath("$.items[0].gid").value("ZAG1"))
 				.andExpect(jsonPath("$.items[0].features.smsRequest").value("available"))
 				.andExpect(jsonPath("$.items[0].companyNumber").doesNotExist());
+
+		mvc.perform(auth(get("/api/merchants").param("feature", "cancelRequest").param("featureState", "notApplicable"), L1_USER,
+						UserRole.L1_VID))
+				.andExpect(jsonPath("$.totalCount").value(1))
+				.andExpect(jsonPath("$.items[0].merchantId").value("ZA00000002"));
 
 		mvc.perform(auth(get("/api/merchants").param("status", "suspended"), L1_USER, UserRole.L1_VID))
 				.andExpect(jsonPath("$.totalCount").value(1))
@@ -138,7 +149,8 @@ class MerchantApiTest {
 		mvc.perform(auth(get("/api/merchants/features/summary"), NO_SCOPE_USER, UserRole.L1_VID))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.totalCount").value(0))
-				.andExpect(jsonPath("$.features.keyinRequest.totalCount").value(0));
+				.andExpect(jsonPath("$.features.keyinRequest.available").value(0))
+				.andExpect(jsonPath("$.features.cancelRequest.notApplicable").value(0));
 		mvc.perform(auth(get("/api/merchants"), NO_SCOPE_USER, UserRole.L1_VID))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.totalCount").value(0))

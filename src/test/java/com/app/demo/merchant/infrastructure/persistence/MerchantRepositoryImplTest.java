@@ -3,9 +3,9 @@ package com.app.demo.merchant.infrastructure.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.app.demo.global.security.UserRole;
-import com.app.demo.merchant.domain.FeatureCount;
 import com.app.demo.merchant.domain.FeatureRules;
 import com.app.demo.merchant.domain.FeatureState;
+import com.app.demo.merchant.domain.FeatureStateCounts;
 import com.app.demo.merchant.domain.Merchant;
 import com.app.demo.merchant.domain.MerchantFeature;
 import com.app.demo.merchant.domain.MerchantPage;
@@ -108,18 +108,26 @@ class MerchantRepositoryImplTest {
 	}
 
 	@Test
-	@DisplayName("합계(조건부 SUM 한 번)가 정책으로 센 값과 같다. 기능별 totalCount 는 notApplicable 을 뺀 수")
+	@DisplayName("합계(조건부 SUM 한 번)의 기능별 상태별 수가 정책으로 센 값과 같고, 네 값의 합은 전체 수와 같다")
 	void summaryMatchesPolicy() {
 		MerchantSummary summary = merchants.summarize(new MerchantScope(UserRole.L1_VID, L1), RULES);
 
 		assertThat(summary.totalCount()).isEqualTo(inserted.size());
 		assertThat(summary.activeCount()).isEqualTo(inserted.stream().filter(m -> m.status() == MerchantStatus.ACTIVE).count());
 		for (MerchantFeature feature : MerchantFeature.values()) {
-			long available = inserted.stream().filter(m -> MerchantFeaturePolicy.stateOf(m, feature, RULES) == FeatureState.AVAILABLE).count();
-			long applicable = inserted.stream()
-					.filter(m -> MerchantFeaturePolicy.stateOf(m, feature, RULES) != FeatureState.NOT_APPLICABLE).count();
-			assertThat(summary.features().get(feature)).as(feature.getKey()).isEqualTo(new FeatureCount(available, applicable));
+			FeatureStateCounts expected = new FeatureStateCounts(
+					countByPolicy(feature, FeatureState.AVAILABLE),
+					countByPolicy(feature, FeatureState.UNAVAILABLE),
+					countByPolicy(feature, FeatureState.SUSPENDED),
+					countByPolicy(feature, FeatureState.NOT_APPLICABLE));
+			FeatureStateCounts actual = summary.features().get(feature);
+			assertThat(actual).as(feature.getKey()).isEqualTo(expected);
+			assertThat(actual.total()).as(feature.getKey()).isEqualTo(summary.totalCount());
 		}
+	}
+
+	private long countByPolicy(MerchantFeature feature, FeatureState state) {
+		return inserted.stream().filter(m -> MerchantFeaturePolicy.stateOf(m, feature, RULES) == state).count();
 	}
 
 	@Test

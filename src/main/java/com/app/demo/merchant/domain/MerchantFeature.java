@@ -16,7 +16,9 @@ public enum MerchantFeature {
 	/** 키인 결제(keyin_flg) */
 	KEYIN_REQUEST("keyinRequest"),
 	/** 현금영수증 발행 내역(간편결제는 자동 발행) */
-	CASH_RECEIPT("cashReceipt");
+	CASH_RECEIPT("cashReceipt"),
+	/** 거래 취소 요청(단말기·키오스크는 단말기에서 바로 취소하므로 해당 없음, 플래그 없음) */
+	CANCEL_REQUEST("cancelRequest");
 
 	private final String key;
 

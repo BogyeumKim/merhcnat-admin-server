@@ -29,6 +29,7 @@ class MerchantFeaturePolicyTest {
 				assertThat(states.get(MerchantFeature.KAKAO_REQUEST)).isEqualTo(FeatureState.NOT_APPLICABLE);
 				assertThat(states.get(MerchantFeature.KEYIN_REQUEST)).isEqualTo(FeatureState.NOT_APPLICABLE);
 				assertThat(states.get(MerchantFeature.CASH_RECEIPT)).isEqualTo(FeatureState.NOT_APPLICABLE);
+				assertThat(states.get(MerchantFeature.CANCEL_REQUEST)).isEqualTo(FeatureState.NOT_APPLICABLE); // 단말기에서 바로 취소
 			}
 		}
 	}
@@ -77,6 +78,22 @@ class MerchantFeaturePolicyTest {
 		assertThat(state(6, 1, 1, 0, MerchantFeature.CASH_RECEIPT)).isEqualTo(FeatureState.AVAILABLE);
 		assertThat(state(3, 0, 0, 0, MerchantFeature.CASH_RECEIPT)).isEqualTo(FeatureState.NOT_APPLICABLE);
 		assertThat(state(4, 0, 0, 0, MerchantFeature.CASH_RECEIPT)).isEqualTo(FeatureState.NOT_APPLICABLE);
+	}
+
+	@Test
+	@DisplayName("거래 취소 요청: 3·4·6 은 플래그와 무관하게 available(정지면 suspended), 1·2·NULL·미정의는 notApplicable")
+	void cancelRequest() {
+		for (int type : new int[] {3, 4, 6}) {
+			for (Integer flag : new Integer[] {0, 1, null}) {
+				assertThat(state(type, flag, flag, 0, MerchantFeature.CANCEL_REQUEST)).isEqualTo(FeatureState.AVAILABLE);
+			}
+			assertThat(state(type, 0, 0, 1, MerchantFeature.CANCEL_REQUEST)).isEqualTo(FeatureState.SUSPENDED);
+			assertThat(state(type, 0, 0, null, MerchantFeature.CANCEL_REQUEST)).isEqualTo(FeatureState.SUSPENDED);
+		}
+		for (Integer type : new Integer[] {1, 2, 5, null}) {
+			assertThat(state(type, 0, 0, 0, MerchantFeature.CANCEL_REQUEST)).isEqualTo(FeatureState.NOT_APPLICABLE);
+			assertThat(state(type, 0, 0, 1, MerchantFeature.CANCEL_REQUEST)).isEqualTo(FeatureState.NOT_APPLICABLE);
+		}
 	}
 
 	@Test

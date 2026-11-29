@@ -45,7 +45,7 @@ class MerchantFeatureSql {
 		return switch (feature) {
 			case SMS_REQUEST, KAKAO_REQUEST -> "(COALESCE(sms_flg, -1) = 0)";
 			case KEYIN_REQUEST -> "(COALESCE(keyin_flg, -1) = 0)";
-			case CASH_RECEIPT -> "(1 = 1)";
+			case CASH_RECEIPT, CANCEL_REQUEST -> "(1 = 1)";
 		};
 	}
 

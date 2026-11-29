@@ -23,12 +23,15 @@ public class FeaturesResponse {
 
 	private final String cashReceipt;
 
+	private final String cancelRequest;
+
 	public static FeaturesResponse from(Map<MerchantFeature, FeatureState> states) {
 		return FeaturesResponse.with()
 				.smsRequest(key(states, MerchantFeature.SMS_REQUEST))
 				.kakaoRequest(key(states, MerchantFeature.KAKAO_REQUEST))
 				.keyinRequest(key(states, MerchantFeature.KEYIN_REQUEST))
 				.cashReceipt(key(states, MerchantFeature.CASH_RECEIPT))
+				.cancelRequest(key(states, MerchantFeature.CANCEL_REQUEST))
 				.create();
 	}
 
