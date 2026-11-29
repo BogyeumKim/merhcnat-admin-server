@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import com.app.demo.global.exception.BusinessException;
@@ -74,6 +75,45 @@ class DeviceServiceTest {
 		service.updatePush(auth(Sha256.hex(DEVICE_ID)), command(SECRET));
 
 		verify(infos).updatePush(eq(USER_ID), eq(DEVICE_ID), eq(PUSH), any());
+	}
+
+	@Test
+	@DisplayName("알림 끔(pushEnabled=false)이면 등록 기기의 푸시 토큰을 지운다")
+	void clearsPushWhenDisabled() {
+		given(infos.find(USER_ID)).willReturn(Optional.of(registered()));
+		given(infos.clearPush(eq(USER_ID), eq(DEVICE_ID), any())).willReturn(true);
+		DeviceUpdateCommand off = DeviceUpdateCommand.with().deviceSecret(SECRET).pushEnabled(false).create();
+
+		service.updatePush(auth(Sha256.hex(DEVICE_ID)), off);
+
+		verify(infos).clearPush(eq(USER_ID), eq(DEVICE_ID), any());
+		verify(infos, never()).updatePush(any(), any(), any(), any());
+	}
+
+	@Test
+	@DisplayName("알림 끔도 기기 검증을 똑같이 거친다: 비밀키가 틀리면 400 DEVICE_NOT_VERIFIED 이고 지우지 않는다")
+	void clearRequiresVerifiedDevice() {
+		given(infos.find(USER_ID)).willReturn(Optional.of(registered()));
+		DeviceUpdateCommand off = DeviceUpdateCommand.with().deviceSecret("wrong").pushEnabled(false).create();
+
+		assertError(() -> service.updatePush(auth(Sha256.hex(DEVICE_ID)), off), UserErrorCode.DEVICE_NOT_VERIFIED);
+		verify(infos, never()).clearPush(any(), any(), any());
+	}
+
+	@Test
+	@DisplayName("pushEnabled=true + 토큰은 저장, 둘 다 생략하면 아무것도 바꾸지 않는다")
+	void enabledSavesAndOmittedKeeps() {
+		given(infos.find(USER_ID)).willReturn(Optional.of(registered()));
+		given(infos.updatePush(eq(USER_ID), eq(DEVICE_ID), eq(PUSH), any())).willReturn(true);
+
+		DeviceUpdateCommand on = DeviceUpdateCommand.with().deviceSecret(SECRET).expoPushToken(PUSH).pushEnabled(true).create();
+		service.updatePush(auth(Sha256.hex(DEVICE_ID)), on);
+		verify(infos).updatePush(eq(USER_ID), eq(DEVICE_ID), eq(PUSH), any());
+
+		DeviceUpdateCommand nothing = DeviceUpdateCommand.with().deviceSecret(SECRET).create();
+		service.updatePush(auth(Sha256.hex(DEVICE_ID)), nothing);
+		verify(infos, times(1)).updatePush(any(), any(), any(), any());
+		verify(infos, never()).clearPush(any(), any(), any());
 	}
 
 	private static UserInfo registered() {

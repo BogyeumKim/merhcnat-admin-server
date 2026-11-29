@@ -154,6 +154,14 @@ class UserInfoRepositoryImpl implements UserInfoRepository {
 		return mapper.update(null, w) == 1;
 	}
 
+	@Override
+	public boolean clearPush(String userId, String deviceId, LocalDateTime now) {
+		LambdaUpdateWrapper<UserInfoEntity> w = byUser(userId).eq(UserInfoEntity::getDeviceId, deviceId)
+				.set(UserInfoEntity::getExpoPushToken, null)
+				.set(UserInfoEntity::getExpoPushTokenUpdatedAt, now);
+		return mapper.update(null, w) == 1; // MySQL 은 바뀐 값이 없어도 조건에 맞은 행 수를 돌려준다(이미 비어 있어도 1)
+	}
+
 	/** 이 사용자 행을 고치는 UPDATE 조건 */
 	private static LambdaUpdateWrapper<UserInfoEntity> byUser(String userId) {
 		return Wrappers.lambdaUpdate(UserInfoEntity.class).eq(UserInfoEntity::getUserId, userId);

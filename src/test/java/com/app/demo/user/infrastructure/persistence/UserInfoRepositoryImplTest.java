@@ -2,6 +2,7 @@ package com.app.demo.user.infrastructure.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.app.demo.user.domain.DeviceInfo;
 import com.app.demo.user.domain.UserInfo;
 import com.app.demo.user.domain.UserInfoRepository;
 import java.time.LocalDateTime;
@@ -26,6 +27,9 @@ class UserInfoRepositoryImplTest {
 
 	@Autowired
 	UserInfoRepository infos;
+
+	@Autowired
+	UserInfoMapper infoMapper;
 
 	@BeforeEach
 	void setUp() {
@@ -69,5 +73,23 @@ class UserInfoRepositoryImplTest {
 		assertThat(info.getOtpChannel()).isEqualTo("SMS");
 		assertThat(info.getOtpCodeHash()).isEqualTo("hash-sms");
 		assertThat(info.getOtpSendCount()).isEqualTo(1);
+	}
+
+	@Test
+	@DisplayName("알림 끔: 현재 등록 기기의 푸시 토큰을 지우고 갱신 시각을 남긴다. 다른 기기 ID 면 false, 이미 비어 있어도 true")
+	void clearPushRemovesTokenOfRegisteredDevice() {
+		DeviceInfo device = DeviceInfo.of("zz-push-device", "android", "14", "test", "1.0.0");
+		infos.registerDevice(USER_ID, device, null);
+		infos.updatePush(USER_ID, "zz-push-device", "ExponentPushToken[zz-clear-test]", NOW);
+
+		assertThat(infos.clearPush(USER_ID, "other-device", NOW.plusMinutes(1))).isFalse();
+		assertThat(infoMapper.selectById(USER_ID).getExpoPushToken()).isEqualTo("ExponentPushToken[zz-clear-test]");
+
+		assertThat(infos.clearPush(USER_ID, "zz-push-device", NOW.plusMinutes(1))).isTrue();
+		UserInfoEntity cleared = infoMapper.selectById(USER_ID);
+		assertThat(cleared.getExpoPushToken()).isNull();
+		assertThat(cleared.getExpoPushTokenUpdatedAt()).isEqualTo(NOW.plusMinutes(1));
+
+		assertThat(infos.clearPush(USER_ID, "zz-push-device", NOW.plusMinutes(2))).isTrue();
 	}
 }

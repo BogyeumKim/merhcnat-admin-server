@@ -69,4 +69,11 @@ public interface UserInfoRepository {
 	 * @return 현재 등록 기기가 아니면 false
 	 */
 	boolean updatePush(String userId, String deviceId, @Nullable String expoPushToken, LocalDateTime now);
+
+	/**
+	 * 현재 등록 기기의 푸시 토큰을 지운다(기기 알림 권한이 꺼진 경우, 갱신 시각 기록). 이미 비어 있어도 성공이다.
+	 *
+	 * @return 현재 등록 기기가 아니면 false
+	 */
+	boolean clearPush(String userId, String deviceId, LocalDateTime now);
 }
