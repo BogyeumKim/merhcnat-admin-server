@@ -3,15 +3,17 @@ package com.app.demo.user.infrastructure.persistence;
 import com.app.demo.user.domain.DeviceInfo;
 import com.app.demo.user.domain.UserInfo;
 import com.app.demo.user.domain.UserInfoRepository;
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import java.time.LocalDateTime;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
-/** {@link UserInfoRepository} 의 MyBatis-Plus 구현. */
+/** {@link UserInfoRepository} 의 MyBatis-Plus 구현. 조건은 Lambda 래퍼(컬럼 오타를 컴파일 단계에서 잡는다)로 쓴다. */
 @Repository
 @RequiredArgsConstructor
 class UserInfoRepositoryImpl implements UserInfoRepository {
@@ -35,109 +37,126 @@ class UserInfoRepositoryImpl implements UserInfoRepository {
 	}
 
 	@Override
-	public boolean existsByDeviceId(String deviceId) {
-		return mapper.selectCount(new QueryWrapper<UserInfoEntity>().eq("device_id", deviceId)) > 0;
+	public Optional<UserInfo> find(String userId) {
+		return Optional.ofNullable(mapper.selectById(userId)).map(UserInfoRepositoryImpl::toDomain);
 	}
 
 	@Override
 	public @Nullable String findUserIdByDeviceId(String deviceId) {
-		UserInfoEntity e = mapper.selectOne(new QueryWrapper<UserInfoEntity>().eq("device_id", deviceId).last("limit 1"));
+		UserInfoEntity e = mapper.selectOne(Wrappers.lambdaQuery(UserInfoEntity.class)
+				.eq(UserInfoEntity::getDeviceId, deviceId).last("limit 1"));
 		return e == null ? null : e.getUserId();
 	}
 
 	@Override
 	public void markLocked(String userId, LocalDateTime at) {
-		mapper.update(null, new UpdateWrapper<UserInfoEntity>().eq("user_id", userId).set("locked_at", at));
+		mapper.update(null, byUser(userId).set(UserInfoEntity::getLockedAt, at));
 	}
 
 	@Override
 	public void issueChallenge(String userId, String jti, LocalDateTime expiresAt) {
 		// 이전 로그인에서 보낸 OTP 는 새 챌린지에서 쓸 수 없도록 함께 비운다
-		mapper.update(null, new UpdateWrapper<UserInfoEntity>().eq("user_id", userId)
-				.set("mfa_jti", jti).set("mfa_expires_at", expiresAt).set("otp_send_count", 0)
-				.set("otp_code_hash", null).set("otp_channel", null).set("otp_expires_at", null));
+		mapper.update(null, byUser(userId)
+				.set(UserInfoEntity::getMfaJti, jti).set(UserInfoEntity::getMfaExpiresAt, expiresAt)
+				.set(UserInfoEntity::getOtpSendCount, 0)
+				.set(UserInfoEntity::getOtpCodeHash, null).set(UserInfoEntity::getOtpChannel, null)
+				.set(UserInfoEntity::getOtpExpiresAt, null));
 	}
 
 	@Override
 	public boolean consumeMfa(String userId, String jti) {
-		return mapper.update(null, new UpdateWrapper<UserInfoEntity>()
-				.eq("user_id", userId).eq("mfa_jti", jti).set("mfa_jti", null).set("mfa_expires_at", null)) == 1;
+		return mapper.update(null, byUser(userId).eq(UserInfoEntity::getMfaJti, jti)
+				.set(UserInfoEntity::getMfaJti, null).set(UserInfoEntity::getMfaExpiresAt, null)) == 1;
 	}
 
 	@Override
 	public void saveOtp(String userId, String codeHash, String channel, LocalDateTime expiresAt, LocalDateTime sentAt) {
 		// 사용자당 유효 OTP 1개: 덮어쓰기로 이전 코드는 자동 폐기
-		mapper.update(null, new UpdateWrapper<UserInfoEntity>().eq("user_id", userId)
-				.set("otp_code_hash", codeHash).set("otp_channel", channel)
-				.set("otp_expires_at", expiresAt).set("otp_sent_at", sentAt));
+		mapper.update(null, byUser(userId)
+				.set(UserInfoEntity::getOtpCodeHash, codeHash).set(UserInfoEntity::getOtpChannel, channel)
+				.set(UserInfoEntity::getOtpExpiresAt, expiresAt).set(UserInfoEntity::getOtpSentAt, sentAt));
 	}
 
 	@Override
 	public boolean reserveOtpSend(String userId, String jti, int maxPerChallenge, LocalDateTime challengeExtendedUntil) {
 		// 수단·코드는 여기서 바꾸지 않는다. saveOtp 가 해시·수단·만료를 한 문장으로 함께 바꿔 "새 수단 + 이전 코드" 조합이 생기지 않는다
-		return mapper.update(null, new UpdateWrapper<UserInfoEntity>()
-				.setSql("otp_send_count = otp_send_count + 1")
-				.set("mfa_expires_at", challengeExtendedUntil)
-				.eq("user_id", userId).eq("mfa_jti", jti)
-				.lt("otp_send_count", maxPerChallenge)) == 1;
+		return mapper.update(null, byUser(userId)
+				.setSql("otp_send_count = otp_send_count + 1") // 증감식은 컬럼 참조라 문자열(상수)로 둔다
+				.set(UserInfoEntity::getMfaExpiresAt, challengeExtendedUntil)
+				.eq(UserInfoEntity::getMfaJti, jti)
+				.lt(UserInfoEntity::getOtpSendCount, maxPerChallenge)) == 1;
 	}
 
 	@Override
 	public boolean consumeOtp(String userId, String codeHash) {
-		return mapper.update(null, new UpdateWrapper<UserInfoEntity>()
-				.eq("user_id", userId).eq("otp_code_hash", codeHash)
-				.set("otp_code_hash", null).set("otp_channel", null).set("otp_expires_at", null)) == 1;
+		return mapper.update(null, byUser(userId).eq(UserInfoEntity::getOtpCodeHash, codeHash)
+				.set(UserInfoEntity::getOtpCodeHash, null).set(UserInfoEntity::getOtpChannel, null)
+				.set(UserInfoEntity::getOtpExpiresAt, null)) == 1;
 	}
 
 	@Override
 	public void updateLastTotpStep(String userId, long step) {
-		mapper.update(null, new UpdateWrapper<UserInfoEntity>().eq("user_id", userId).set("last_totp_step", step));
+		mapper.update(null, byUser(userId).set(UserInfoEntity::getLastTotpStep, step));
 	}
 
 	@Override
 	public void updateLastOtpChannel(String userId, String channel) {
-		mapper.update(null, new UpdateWrapper<UserInfoEntity>().eq("user_id", userId).set("last_otp_channel", channel));
+		mapper.update(null, byUser(userId).set(UserInfoEntity::getLastOtpChannel, channel));
 	}
 
 	@Override
 	public void markLogin(String userId, LocalDateTime at) {
-		mapper.update(null, new UpdateWrapper<UserInfoEntity>().eq("user_id", userId).set("last_login_at", at));
+		mapper.update(null, byUser(userId).set(UserInfoEntity::getLastLoginAt, at));
 	}
 
+	/** ①·② 두 UPDATE 가 함께 반영되거나 함께 취소되어야 한다(반쯤 바뀐 기기 정보 방지). */
 	@Override
-	public void registerDevice(String userId, DeviceInfo d, @Nullable String deviceSecretHash, LocalDateTime now) {
-		UserInfo current = findOrCreate(userId);
-		boolean same = current.hasDevice(d.getDeviceId());
+	@Transactional
+	public void registerDevice(String userId, DeviceInfo d, @Nullable String deviceSecretHash) {
+		UserInfoEntity current = mapper.selectById(userId);
+		boolean same = current != null && d.getDeviceId().equals(current.getDeviceId());
 		if (!same) {
 			// ① 이 기기를 쓰던 다른 사용자의 기기 정보 비우기 (이전 계정으로 오발송 방지)
-			mapper.update(null, new UpdateWrapper<UserInfoEntity>().eq("device_id", d.getDeviceId()).ne("user_id", userId)
-					.set("device_id", null).set("device_platform", null)
-					.set("os_version", null).set("device_model", null).set("app_version", null)
-					.set("expo_push_token", null).set("expo_push_token_updated_at", null).set("device_secret_hash", null));
+			mapper.update(null, Wrappers.lambdaUpdate(UserInfoEntity.class)
+					.eq(UserInfoEntity::getDeviceId, d.getDeviceId()).ne(UserInfoEntity::getUserId, userId)
+					.set(UserInfoEntity::getDeviceId, null).set(UserInfoEntity::getDevicePlatform, null)
+					.set(UserInfoEntity::getOsVersion, null).set(UserInfoEntity::getDeviceModel, null)
+					.set(UserInfoEntity::getAppVersion, null)
+					.set(UserInfoEntity::getExpoPushToken, null).set(UserInfoEntity::getExpoPushTokenUpdatedAt, null)
+					.set(UserInfoEntity::getDeviceSecretHash, null));
 		}
 		// ② 이 사용자의 기기를 새 기기로 덮어쓰기
-		UpdateWrapper<UserInfoEntity> w = new UpdateWrapper<UserInfoEntity>().eq("user_id", userId)
-				.set("device_id", d.getDeviceId()).set("device_platform", d.getPlatform())
-				.set("os_version", d.getOsVersion()).set("device_model", d.getDeviceModel()).set("app_version", d.getAppVersion());
+		LambdaUpdateWrapper<UserInfoEntity> w = byUser(userId)
+				.set(UserInfoEntity::getDeviceId, d.getDeviceId()).set(UserInfoEntity::getDevicePlatform, d.getPlatform())
+				.set(UserInfoEntity::getOsVersion, d.getOsVersion()).set(UserInfoEntity::getDeviceModel, d.getDeviceModel())
+				.set(UserInfoEntity::getAppVersion, d.getAppVersion());
 		if (!same) {
-			w.set("expo_push_token", null).set("expo_push_token_updated_at", null);
+			w.set(UserInfoEntity::getExpoPushToken, null).set(UserInfoEntity::getExpoPushTokenUpdatedAt, null);
 		}
 		if (deviceSecretHash != null || !same) {
-			w.set("device_secret_hash", deviceSecretHash); // 새 비밀키로 교체, 다른 기기로 바뀌었는데 새 키가 없으면 비움
+			w.set(UserInfoEntity::getDeviceSecretHash, deviceSecretHash); // 새 비밀키로 교체, 다른 기기로 바뀌었는데 새 키가 없으면 비움
 		}
 		mapper.update(null, w);
 	}
 
+	/** 다른 사용자 행의 같은 토큰 해제와 내 토큰 저장이 함께 반영되어야 한다. */
 	@Override
+	@Transactional
 	public boolean updatePush(String userId, String deviceId, @Nullable String expoPushToken, LocalDateTime now) {
-		UpdateWrapper<UserInfoEntity> w = new UpdateWrapper<UserInfoEntity>().eq("user_id", userId).eq("device_id", deviceId);
+		LambdaUpdateWrapper<UserInfoEntity> w = byUser(userId).eq(UserInfoEntity::getDeviceId, deviceId);
 		if (expoPushToken != null) {
 			// 같은 토큰이 다른 사용자 행에 남아 있으면 해제 (이전 소유자에게 오발송 방지)
-			mapper.update(null, new UpdateWrapper<UserInfoEntity>().eq("expo_push_token", expoPushToken)
-					.ne("user_id", userId).set("expo_push_token", null));
-			w.set("expo_push_token", expoPushToken).set("expo_push_token_updated_at", now);
+			mapper.update(null, Wrappers.lambdaUpdate(UserInfoEntity.class)
+					.eq(UserInfoEntity::getExpoPushToken, expoPushToken).ne(UserInfoEntity::getUserId, userId)
+					.set(UserInfoEntity::getExpoPushToken, null));
+			w.set(UserInfoEntity::getExpoPushToken, expoPushToken).set(UserInfoEntity::getExpoPushTokenUpdatedAt, now);
 		}
 		return mapper.update(null, w) == 1;
+	}
+
+	/** 이 사용자 행을 고치는 UPDATE 조건 */
+	private static LambdaUpdateWrapper<UserInfoEntity> byUser(String userId) {
+		return Wrappers.lambdaUpdate(UserInfoEntity.class).eq(UserInfoEntity::getUserId, userId);
 	}
 
 	/** 엔티티 → 도메인 (인증 판단에 필요한 값만) */

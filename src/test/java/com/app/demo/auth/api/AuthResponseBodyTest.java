@@ -67,7 +67,7 @@ class AuthResponseBodyTest {
 	@DisplayName("로그인 완료(SUCCESS)는 본문 accessToken 으로 토큰을 주고 Access-Token 헤더는 없다")
 	void loginSuccessPutsTokenInBody() throws Exception {
 		SessionResult session = SessionResult.with().userId(USER).loginType(1).userType(1).deviceState(DeviceState.MATCH).create();
-		given(loginService.login(any())).willReturn(LoginStep.Completed.of(session, "issued.jwt.token"));
+		given(loginService.login(any())).willReturn(new LoginStep.Completed(session, "issued.jwt.token"));
 
 		mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(LOGIN_BODY))
 				.andExpect(status().isOk())

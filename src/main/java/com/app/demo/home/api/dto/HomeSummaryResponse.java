@@ -1,5 +1,6 @@
 package com.app.demo.home.api.dto;
 
+import com.app.demo.home.application.HomeOverview;
 import com.app.demo.home.domain.HomeSummary;
 import com.app.demo.notice.domain.Notice;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
@@ -34,7 +35,9 @@ public class HomeSummaryResponse {
 
 	private final @Nullable LatestNotice latestNotice;
 
-	public static HomeSummaryResponse of(HomeSummary s, @Nullable Notice notice) {
+	public static HomeSummaryResponse from(HomeOverview overview) {
+		HomeSummary s = overview.summary();
+		Notice notice = overview.latestNotice();
 		String nextDepositDate = s.getNextDepositDate().toString();
 		LatestNotice latestNotice = notice == null ? null : LatestNotice.from(notice);
 		return HomeSummaryResponse.with()

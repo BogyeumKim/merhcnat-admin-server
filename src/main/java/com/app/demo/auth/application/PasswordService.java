@@ -19,7 +19,8 @@ import org.springframework.stereotype.Service;
 /**
  * 비밀번호 변경 유스케이스 (로그인 완료 후 Bearer 필요).
  * 잘못된 현재 비밀번호는 로그인과 같은 오류 횟수에 합산해 5회에 영구 잠금한다(탈취 토큰으로 현재 비밀번호를 알아내는 시도 방어).
- * 규칙 위반/재사용은 횟수에 합산하지 않는다. 로그인과 마찬가지로 의도적으로 @Transactional 을 쓰지 않는다(실패 카운트 롤백 방지).
+ * 규칙 위반/재사용은 횟수에 합산하지 않는다. 실패 횟수가 롤백되면 안 되므로 흐름 전체를 트랜잭션으로 묶지 않고,
+ * 성공 쓰기(비밀번호 저장 + 오류 횟수 초기화)는 UPDATE 한 문장이다.
  * 변경에 성공하면 같은 기기로 새 Access-Token 을 발급해 로그인 세션을 교체한다(OWASP: 비밀번호 변경 시 세션 재발급).
  * 이전 토큰은 즉시 SESSION_REPLACED 가 되고, 기기 등록·기기 비밀키는 그대로 둔다.
  */
@@ -46,7 +47,7 @@ public class PasswordService {
 	}
 
 	/**
-	 * 로그인 사용자의 비밀번호 변경: 현재 비밀번호 확인 → 새 비밀번호 규칙/재사용 검사 → 저장 → 오류 횟수 초기화 → 세션 교체.
+	 * 로그인 사용자의 비밀번호 변경: 현재 비밀번호 확인 → 새 비밀번호 규칙/재사용 검사 → 저장(오류 횟수 초기화 포함) → 세션 교체.
 	 *
 	 * @return 교체된 세션의 새 Access-Token (응답 본문 accessToken 으로 내려간다)
 	 */
@@ -63,9 +64,8 @@ public class PasswordService {
 		// ── [2단계] 새 비밀번호: 규칙 → 재사용 ──
 		checkNewPassword(user, newPassword);
 
-		// ── [3단계] 변경: 저장 → 오류 횟수 초기화 → 세션 교체 ──
+		// ── [3단계] 변경: 저장(본인 확인이 끝났으므로 누적 오류 횟수도 함께 0) → 세션 교체 ──
 		users.changePassword(user.getUserId(), newPassword, LocalDateTime.now(clock));
-		users.resetFailCount(user.getUserId()); // 현재 비밀번호로 본인 확인이 끝났으므로 누적 오류 횟수를 초기화한다
 		return reissueSession(user, deviceIdHash);
 	}
 

@@ -12,7 +12,6 @@ import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
-import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 /** 등록 기기의 푸시 토큰 관리 유스케이스. */
@@ -28,14 +27,14 @@ public class DeviceService {
 	 * Access-Token 이 이 등록 기기에서 발급된 것이고(기기 ID 해시 일치), 기기 비밀키도 맞아야 한다.
 	 * 기기 ID 는 비밀이 아니므로 ID 만으로는 다른 사람의 푸시 토큰을 덮어쓸 수 없게 한다.
 	 */
-	public void updatePush(AuthUser user, String deviceSecret, @Nullable String expoPushToken) {
+	public void updatePush(AuthUser user, DeviceUpdateCommand cmd) {
 		// ── [1단계] 기기: 토큰에 기기 있음 → 등록 기기 일치(400 DEVICE_NOT_FOUND) → 기기 비밀키(400 DEVICE_NOT_VERIFIED) ──
 		String tokenDeviceIdHash = user.getDeviceIdHash();
 		if (tokenDeviceIdHash == null) {
 			throw new BusinessException(UserErrorCode.DEVICE_NOT_IN_TOKEN);
 		}
-		UserInfo info = infos.findOrCreate(user.getUserId());
-		Optional<ErrorCode> deviceRejection = DevicePolicy.checkRegisteredDevice(tokenDeviceIdHash, info, deviceSecret);
+		UserInfo info = infos.find(user.getUserId()).orElseThrow(() -> new BusinessException(UserErrorCode.DEVICE_NOT_FOUND));
+		Optional<ErrorCode> deviceRejection = DevicePolicy.checkRegisteredDevice(tokenDeviceIdHash, info, cmd.getDeviceSecret());
 		if (deviceRejection.isPresent()) {
 			throw new BusinessException(deviceRejection.orElseThrow());
 		}
@@ -43,6 +42,7 @@ public class DeviceService {
 		String registeredDeviceId = Objects.requireNonNull(info.getDeviceId());
 
 		// ── [2단계] 푸시 토큰: 보낸 값 없음 → 형식 → 저장 ──
+		String expoPushToken = cmd.getExpoPushToken();
 		if (expoPushToken == null || expoPushToken.isBlank()) {
 			return; // 갱신할 값 없음
 		}

@@ -2,7 +2,7 @@ package com.app.demo.auth.infrastructure;
 
 import com.app.demo.auth.config.JwtProperties;
 import com.app.demo.auth.domain.AccessToken;
-import com.app.demo.auth.domain.MfaClaims;
+import com.app.demo.auth.domain.ChallengeClaims;
 import com.app.demo.auth.domain.TokenProvider;
 import com.app.demo.global.security.AuthUser;
 import com.app.demo.global.security.UserRole;
@@ -10,14 +10,20 @@ import com.app.demo.user.domain.DeviceInfo;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtBuilder;
 import io.jsonwebtoken.JwtException;
+import io.jsonwebtoken.JwsHeader;
 import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.Locator;
+import io.jsonwebtoken.LocatorAdapter;
+import io.jsonwebtoken.UnsupportedJwtException;
 import io.jsonwebtoken.security.Keys;
 import java.nio.charset.StandardCharsets;
+import java.security.Key;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Date;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import javax.crypto.SecretKey;
@@ -31,7 +37,9 @@ import org.springframework.stereotype.Component;
  *   <li>mfa   : id/pw 통과 후 OTP 단계에서만 쓰는 챌린지 토큰 (challenge 키, aud=mfa)</li>
  *   <li>pwc   : 비밀번호 변경 단계에서만 쓰는 챌린지 토큰 (challenge 키, aud=pwc)</li>
  * </ul>
- * 검증 시 서명 키·aud·typ 이 모두 기대값이어야 한다. kid 헤더는 키 교체 대비용이다.
+ * 검증 시 서명 키·aud·typ 이 모두 기대값이어야 한다. 서명 키는 kid 헤더로 고르되(키 교체 대비), 토큰 종류마다 허용한 키 묶음
+ * 안에서만 찾는다: access 는 access 키만, 챌린지는 챌린지 키만. 그래야 한쪽 키가 유출돼도 다른 종류의 토큰을 위조할 수 없다.
+ * 키를 교체할 때는 새 kid(예: access-v2)로 서명하고, 기존 토큰이 만료될 때까지 이전 kid 도 묶음에 남겨 둔다.
  * Access-Token 에는 기기 ID 원문 대신 SHA-256 해시(dvh)만 싣는다. 챌린지 토큰은 기기 등록에 필요한 기기 정보를
  * 원문으로 싣지만 수명이 짧고(최대 15분) 로그인 완료 전에만 쓰인다.
  */
@@ -47,13 +55,19 @@ class JwtTokenProvider implements TokenProvider {
 
 	private final SecretKey accessKey;
 	private final SecretKey challengeKey;
+	/** access 토큰 검증에 쓸 수 있는 키(kid → 키) */
+	private final Map<String, SecretKey> accessKeys;
+	/** 챌린지 토큰(mfa·pwc) 검증에 쓸 수 있는 키(kid → 키) */
+	private final Map<String, SecretKey> challengeKeys;
 	private final Duration accessTokenTtl;
 	private final Clock clock;
 
 	JwtTokenProvider(JwtProperties props, Clock clock) {
-		this.accessKey = Keys.hmacShaKeyFor(props.getSecret().getBytes(StandardCharsets.UTF_8));
-		this.challengeKey = Keys.hmacShaKeyFor(props.getChallengeSecret().getBytes(StandardCharsets.UTF_8));
-		this.accessTokenTtl = Duration.ofMinutes(props.getExpirationMinutes());
+		this.accessKey = Keys.hmacShaKeyFor(props.secret().getBytes(StandardCharsets.UTF_8));
+		this.challengeKey = Keys.hmacShaKeyFor(props.challengeSecret().getBytes(StandardCharsets.UTF_8));
+		this.accessKeys = Map.of(ACCESS_KID, accessKey);
+		this.challengeKeys = Map.of(CHALLENGE_KID, challengeKey);
+		this.accessTokenTtl = Duration.ofMinutes(props.expirationMinutes());
 		this.clock = clock;
 	}
 
@@ -84,7 +98,7 @@ class JwtTokenProvider implements TokenProvider {
 
 	@Override
 	public Optional<AuthUser> parseAccessToken(String token) {
-		return parse(token, accessKey, ACCESS).map(c -> {
+		return parse(token, accessKeys, ACCESS).map(c -> {
 			String subject = c.getSubject();
 			String jti = c.getId();
 			Date exp = c.getExpiration();
@@ -133,17 +147,17 @@ class JwtTokenProvider implements TokenProvider {
 	}
 
 	@Override
-	public Optional<MfaClaims> parseMfaToken(String token) {
+	public Optional<ChallengeClaims> parseMfaToken(String token) {
 		return parseChallenge(token, MFA);
 	}
 
 	@Override
-	public Optional<MfaClaims> parsePasswordChangeToken(String token) {
+	public Optional<ChallengeClaims> parsePasswordChangeToken(String token) {
 		return parseChallenge(token, PASSWORD_CHANGE);
 	}
 
-	private Optional<MfaClaims> parseChallenge(String token, String type) {
-		return parse(token, challengeKey, type).map(c -> {
+	private Optional<ChallengeClaims> parseChallenge(String token, String type) {
+		return parse(token, challengeKeys, type).map(c -> {
 			String subject = c.getSubject();
 			String jti = c.getId();
 			String did = c.get("did", String.class);
@@ -157,7 +171,7 @@ class JwtTokenProvider implements TokenProvider {
 			String appVersion = c.get("app", String.class);
 			DeviceInfo device = DeviceInfo.of(did, plt, osVersion, deviceModel, appVersion);
 			LocalDateTime expiresAt = LocalDateTime.ofInstant(exp.toInstant(), clock.getZone());
-			return MfaClaims.with()
+			return ChallengeClaims.with()
 					.userId(subject)
 					.jti(jti)
 					.device(device)
@@ -166,11 +180,11 @@ class JwtTokenProvider implements TokenProvider {
 		});
 	}
 
-	/** 서명(키)·만료·aud 를 검증하고, typ 까지 기대값일 때만 클레임을 돌려준다. */
-	private Optional<Claims> parse(String token, SecretKey key, String type) {
+	/** 서명(kid 로 고른 허용 키)·만료·aud 를 검증하고, typ 까지 기대값일 때만 클레임을 돌려준다. */
+	private Optional<Claims> parse(String token, Map<String, SecretKey> allowedKeys, String type) {
 		try {
 			Claims claims = Jwts.parser()
-					.verifyWith(key)
+					.keyLocator(keyByKid(allowedKeys))
 					.requireAudience(type)
 					.clock(() -> Date.from(clock.instant()))
 					.build()
@@ -180,6 +194,20 @@ class JwtTokenProvider implements TokenProvider {
 		} catch (JwtException | IllegalArgumentException _) {
 			return Optional.empty();
 		}
+	}
+
+	/** kid 헤더에 맞는 키를 허용 묶음에서 찾는다. kid 가 없거나 묶음에 없으면 검증 실패 */
+	private static Locator<Key> keyByKid(Map<String, SecretKey> allowedKeys) {
+		return new LocatorAdapter<>() {
+			@Override
+			protected Key locate(JwsHeader header) {
+				SecretKey key = header.getKeyId() == null ? null : allowedKeys.get(header.getKeyId());
+				if (key == null) {
+					throw new UnsupportedJwtException("허용되지 않은 kid");
+				}
+				return key;
+			}
+		};
 	}
 
 	private static void putIfPresent(JwtBuilder b, String name, @Nullable String value) {

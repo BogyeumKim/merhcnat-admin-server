@@ -83,12 +83,23 @@ class HttpErrorHandlingTest {
 
 	@Test
 	void unauthenticatedRequestsAreAlways401() throws Exception {
-		for (String path : new String[] {"/", "/error", "/actuator/health", "/favicon.ico", "/index.html", "/api/nope",
-				"/api/home/summary"}) {
+		for (String path : new String[] {"/", "/error", "/actuator", "/actuator/env", "/actuator/info", "/favicon.ico",
+				"/index.html", "/api/nope", "/api/home/summary"}) {
 			expectEnvelope(mvc.perform(get(path)), 401, "UNAUTHORIZED");
 		}
 		expectEnvelope(mvc.perform(delete("/api/home/summary")), 401, "UNAUTHORIZED");
 		expectEnvelope(mvc.perform(post("/api/nope").contentType(MediaType.APPLICATION_JSON).content("{}")), 401, "UNAUTHORIZED");
+	}
+
+	// ── 헬스체크: 인증 없이 열려 있고, 상태 외의 정보(구성 요소·상세)는 내보내지 않는다 ──
+
+	@Test
+	void healthIsOpenWithoutDetails() throws Exception {
+		mvc.perform(get("/actuator/health"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("UP"))
+				.andExpect(jsonPath("$.components").doesNotExist())
+				.andExpect(jsonPath("$.details").doesNotExist());
 	}
 
 	// ── 인증된 요청 ──

@@ -4,6 +4,7 @@ import com.app.demo.global.security.AuthUser;
 import com.app.demo.user.api.dto.DeviceUpdateRequest;
 import com.app.demo.user.api.dto.DeviceUpdatedResponse;
 import com.app.demo.user.application.DeviceService;
+import com.app.demo.user.application.DeviceUpdateCommand;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -29,7 +30,8 @@ public class DeviceController {
 
 		log.info("Device push update received");
 
-		deviceService.updatePush(user, request.getDeviceSecret(), request.getExpoPushToken());
+		DeviceUpdateCommand command = request.toCommand();
+		deviceService.updatePush(user, command);
 
 		return DeviceUpdatedResponse.success();
 	}

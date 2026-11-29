@@ -15,8 +15,7 @@ class DevOtpCodeGuard {
 	private static final String LOCAL = "local";
 
 	DevOtpCodeGuard(OtpProperties otpProps, Environment environment) {
-		String fixed = otpProps.getDevFixedCode();
-		boolean enabled = fixed != null && !fixed.isBlank();
+		boolean enabled = otpProps.hasDevFixedCode();
 		boolean localOnly = Arrays.equals(environment.getActiveProfiles(), new String[] {LOCAL});
 		if (enabled && !localOnly) {
 			throw new IllegalStateException("otp.dev-fixed-code 는 local 프로필 단독 실행에서만 사용할 수 있습니다. 운영 설정에서 제거하세요.");

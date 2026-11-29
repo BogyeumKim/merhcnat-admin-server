@@ -1,3 +1,5 @@
+import net.ltgt.gradle.errorprone.CheckSeverity
+
 plugins {
 	id 'java'
 	id 'org.springframework.boot' version '4.1.3'          // 항상 Spring Boot 4+ 유지
@@ -19,6 +21,7 @@ repositories {
 }
 
 dependencies {
+	implementation 'org.springframework.boot:spring-boot-starter-actuator'   // 헬스체크(/actuator/health)만 노출
 	implementation 'org.springframework.boot:spring-boot-starter-security'
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
@@ -38,6 +41,7 @@ dependencies {
 
 	compileOnly 'org.projectlombok:lombok'
 	annotationProcessor 'org.projectlombok:lombok'
+	annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'   // jwt.*·otp.* 설정 자동완성 메타데이터
 	testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
 	testCompileOnly 'org.projectlombok:lombok'
@@ -47,11 +51,6 @@ dependencies {
 
 tasks.withType(JavaCompile).configureEach {
 	options.compilerArgs.add('-parameters')
-}
-
-import net.ltgt.gradle.errorprone.CheckSeverity
-
-tasks.withType(JavaCompile).configureEach {
 	options.errorprone {
 		// null 위반을 경고가 아닌 컴파일 오류로 처리
 		check('NullAway', CheckSeverity.ERROR)

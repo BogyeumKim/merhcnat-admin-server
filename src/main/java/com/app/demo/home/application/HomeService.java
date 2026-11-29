@@ -4,7 +4,6 @@ import com.app.demo.home.domain.HomeSummary;
 import com.app.demo.home.domain.HomeSummaryProvider;
 import com.app.demo.notice.application.NoticeService;
 import com.app.demo.notice.domain.Notice;
-import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -16,11 +15,9 @@ public class HomeService {
 	private final HomeSummaryProvider summaries;
 	private final NoticeService noticeService;
 
-	public HomeSummary summary(String userId) {
-		return summaries.summaryOf(userId);
-	}
-
-	public Optional<Notice> latestNotice() {
-		return noticeService.latestNotice();
+	public HomeOverview overview(String userId) {
+		HomeSummary summary = summaries.summaryOf(userId);
+		Notice latestNotice = noticeService.latestNotice().orElse(null);
+		return new HomeOverview(summary, latestNotice);
 	}
 }

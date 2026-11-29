@@ -7,7 +7,7 @@ import static org.mockito.Mockito.mock;
 
 import com.app.demo.auth.config.AuthProperties;
 import com.app.demo.auth.config.OtpProperties;
-import com.app.demo.auth.domain.MfaClaims;
+import com.app.demo.auth.domain.ChallengeClaims;
 import com.app.demo.auth.domain.TokenProvider;
 import com.app.demo.auth.exception.AuthErrorCode;
 import com.app.demo.global.exception.BusinessException;
@@ -37,15 +37,15 @@ class ChallengeServiceTest {
 	private final UserInfoRepository infos = mock(UserInfoRepository.class);
 	private final TokenProvider tokens = mock(TokenProvider.class);
 	private final Clock clock = Clock.system(ZoneId.of("Asia/Seoul"));
-	private final AccountLockService accountLock = new AccountLockService(users, infos, mock(SessionService.class),
-			new AuthProperties(5, 90, 15), clock);
+	private final AuthProperties authProps = new AuthProperties(5, 90, 15, 300);
+	private final AccountLockService accountLock = new AccountLockService(users, infos, mock(SessionService.class), authProps, clock);
 	private final ChallengeService challenges = new ChallengeService(users, infos, tokens,
-			new OtpProperties(6, 300, 900, 180, 60, 5, "test-hash-secret", null), accountLock, clock);
+			new OtpProperties(6, 300, 900, 180, 60, 5, "test-hash-secret", null), authProps, accountLock, clock);
 
 	@Test
 	@DisplayName("역할 없는 계정은 OTP 챌린지·비밀번호 변경 챌린지 모두 400 LOGIN_NOT_ALLOWED")
 	void challengeRejectsUserWithoutRole() {
-		MfaClaims claims = MfaClaims.with()
+		ChallengeClaims claims = ChallengeClaims.with()
 				.userId(USER_ID)
 				.jti("jti-1")
 				.device(DeviceInfo.of("device-1", "ANDROID", null, null, null))

@@ -1,6 +1,6 @@
 package com.app.demo.auth.application;
 
-import com.app.demo.auth.domain.MfaClaims;
+import com.app.demo.auth.domain.ChallengeClaims;
 import com.app.demo.user.domain.User;
 import com.app.demo.user.domain.UserInfo;
 import lombok.AccessLevel;
@@ -14,7 +14,7 @@ import lombok.Getter;
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 class Challenge {
 
-	private final MfaClaims claims;
+	private final ChallengeClaims claims;
 
 	private final User user;
 

@@ -1,16 +1,17 @@
 package com.app.demo.user.domain;
 
 import java.time.LocalDateTime;
+import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 /** 사용자 부가정보(user_info 테이블) 저장소 포트. 조건부 갱신은 동시 요청 경합을 막기 위해 boolean 으로 결과를 알린다. */
 public interface UserInfoRepository {
 
-	/** 없으면 기본값으로 생성하고 조회 */
+	/** 없으면 기본값으로 생성하고 조회. 행을 만드는 곳은 로그인 1단계(id/pw 통과) 한 곳뿐이다 */
 	UserInfo findOrCreate(String userId);
 
-	/** 해당 기기가 이미 어떤 사용자에게 등록돼 있는지 */
-	boolean existsByDeviceId(String deviceId);
+	/** 조회만 한다(행을 만들지 않는다). 로그인 1단계를 거친 사용자는 행이 있다 */
+	Optional<UserInfo> find(String userId);
 
 	/** 해당 기기가 등록된 사용자 아이디. 없으면 null */
 	@Nullable String findUserIdByDeviceId(String deviceId);
@@ -56,9 +57,11 @@ public interface UserInfoRepository {
 	 * 기기를 등록한다. ① 이 기기를 쓰던 다른 사용자의 기기 정보(푸시 토큰·기기 비밀키 포함)를 비우고
 	 * ② 이 사용자의 기기를 새 기기로 덮어쓴다. 같은 기기 재로그인이면 푸시 토큰/알림 허용은 유지한다.
 	 *
+	 * 두 UPDATE 는 한 트랜잭션이다.
+	 *
 	 * @param deviceSecretHash 새로 발급한 기기 비밀키의 해시. null 이면 기존 값을 유지한다(같은 기기 재로그인)
 	 */
-	void registerDevice(String userId, DeviceInfo device, @Nullable String deviceSecretHash, LocalDateTime now);
+	void registerDevice(String userId, DeviceInfo device, @Nullable String deviceSecretHash);
 
 	/**
 	 * 현재 등록 기기의 푸시 토큰 갱신(보낸 값만, 갱신 시각 기록). 같은 토큰이 다른 사용자에 남아 있으면 해제한다.

@@ -9,6 +9,7 @@ import com.app.demo.global.exception.BusinessException;
 import com.app.demo.global.exception.ErrorCode;
 import com.app.demo.user.domain.PasswordHash;
 import com.app.demo.user.domain.User;
+import com.app.demo.user.domain.UserInfo;
 import com.app.demo.user.domain.UserInfoRepository;
 import com.app.demo.user.domain.UserRepository;
 import java.nio.charset.StandardCharsets;
@@ -84,11 +85,11 @@ public class AccountLockService {
 	 * 한도에 도달하면 400 ACCOUNT_LOCKED 를 던진다.
 	 */
 	public void verifySecret(String userId, BooleanSupplier matches, IntFunction<BusinessException> onFailure) {
-		verifySecret(userId, () -> matches.getAsBoolean() ? Optional.of(Boolean.TRUE) : Optional.empty(), onFailure);
+		verifySecretAndGet(userId, () -> matches.getAsBoolean() ? Optional.of(Boolean.TRUE) : Optional.empty(), onFailure);
 	}
 
-	/** {@link #verifySecret(String, BooleanSupplier, IntFunction)} 와 같되, 일치했을 때 찾은 값(예: TOTP time-step)을 돌려준다. */
-	public <T> T verifySecret(String userId, Supplier<Optional<T>> match, IntFunction<BusinessException> onFailure) {
+	/** {@link #verifySecret} 와 같되, 일치했을 때 찾은 값(예: TOTP time-step)을 돌려준다. */
+	public <T> T verifySecretAndGet(String userId, Supplier<Optional<T>> match, IntFunction<BusinessException> onFailure) {
 		if (!users.reserveAttempt(userId, maxFailCount())) {
 			throw alreadyLocked(userId);
 		}
@@ -125,7 +126,7 @@ public class AccountLockService {
 	}
 
 	private int maxFailCount() {
-		return authProps.getMaxFailCount();
+		return authProps.maxFailCount();
 	}
 
 	private int remainingAttempts(String userId) {
@@ -141,7 +142,8 @@ public class AccountLockService {
 	}
 
 	private BusinessException alreadyLocked(String userId) {
-		return lockedError(userId, infos.findOrCreate(userId).getLockedAt());
+		LocalDateTime lockedAt = infos.find(userId).map(UserInfo::getLockedAt).orElse(null);
+		return lockedError(userId, lockedAt);
 	}
 
 	/** data 에 마스킹된 아이디와 잠긴 시각(ISO-8601 + 오프셋, 기록이 없으면 null)을 담는다. */

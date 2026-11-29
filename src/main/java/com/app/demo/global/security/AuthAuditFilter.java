@@ -57,7 +57,12 @@ public class AuthAuditFilter extends OncePerRequestFilter {
 	}
 
 	private static @Nullable String event(HttpServletRequest request) {
-		return EVENTS.get(request.getMethod() + " " + UrlPathHelper.defaultInstance.getPathWithinApplication(request));
+		return eventFor(request.getMethod(), UrlPathHelper.defaultInstance.getPathWithinApplication(request));
+	}
+
+	/** 메서드·경로의 감사 이벤트 이름. 컨트롤러 경로가 바뀌어 빠지는 일이 없도록 AuthAuditEventCoverageTest 가 대조한다 */
+	static @Nullable String eventFor(String method, String path) {
+		return EVENTS.get(method + " " + path);
 	}
 
 	/** 처리 중 기록된 code. 없으면 200 은 SUCCESS, 그 외는 HTTP status 로 남긴다. */

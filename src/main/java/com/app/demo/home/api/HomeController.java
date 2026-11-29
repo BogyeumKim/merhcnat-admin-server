@@ -2,9 +2,8 @@ package com.app.demo.home.api;
 
 import com.app.demo.global.security.AuthUser;
 import com.app.demo.home.api.dto.HomeSummaryResponse;
+import com.app.demo.home.application.HomeOverview;
 import com.app.demo.home.application.HomeService;
-import com.app.demo.home.domain.HomeSummary;
-import com.app.demo.notice.domain.Notice;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -24,9 +23,8 @@ public class HomeController {
 	public HomeSummaryResponse summary(@AuthenticationPrincipal AuthUser user) {
 		log.info("Home summary received");
 
-		HomeSummary summary = homeService.summary(user.getUserId());
-		Notice latestNotice = homeService.latestNotice().orElse(null);
+		HomeOverview overview = homeService.overview(user.getUserId());
 
-		return HomeSummaryResponse.of(summary, latestNotice);
+		return HomeSummaryResponse.from(overview);
 	}
 }

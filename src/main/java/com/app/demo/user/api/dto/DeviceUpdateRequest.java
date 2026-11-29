@@ -1,5 +1,6 @@
 package com.app.demo.user.api.dto;
 
+import com.app.demo.user.application.DeviceUpdateCommand;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.AccessLevel;
@@ -23,4 +24,11 @@ public class DeviceUpdateRequest {
 
 	@Size(max = 255)
 	private final @Nullable String expoPushToken;
+
+	public DeviceUpdateCommand toCommand() {
+		return DeviceUpdateCommand.with()
+				.deviceSecret(deviceSecret)
+				.expoPushToken(expoPushToken)
+				.create();
+	}
 }

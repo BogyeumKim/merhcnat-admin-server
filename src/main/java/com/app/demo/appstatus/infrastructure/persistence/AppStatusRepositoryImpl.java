@@ -5,7 +5,7 @@ import com.app.demo.appstatus.domain.AppStatusRepository;
 import com.app.demo.appstatus.domain.AppVersion;
 import com.app.demo.appstatus.domain.MaintenanceWindow;
 import com.app.demo.appstatus.domain.VersionRelease;
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -29,8 +29,9 @@ class AppStatusRepositoryImpl implements AppStatusRepository {
 
 	@Override
 	public List<MaintenanceWindow> findEnabledMaintenanceWindowsEndingAfter(LocalDateTime now) {
-		return maintenanceMapper.selectList(new QueryWrapper<AppMaintenanceEntity>()
-						.eq("use_flg", UseFlag.USE).gt("to_dt", now).orderByAsc("fr_dt"))
+		return maintenanceMapper.selectList(Wrappers.lambdaQuery(AppMaintenanceEntity.class)
+						.eq(AppMaintenanceEntity::getUseFlg, UseFlag.USE).gt(AppMaintenanceEntity::getToDt, now)
+						.orderByAsc(AppMaintenanceEntity::getFrDt))
 				.stream().map(AppStatusRepositoryImpl::toWindow).flatMap(Optional::stream).toList();
 	}
 
@@ -46,15 +47,16 @@ class AppStatusRepositoryImpl implements AppStatusRepository {
 
 	/** 이 플랫폼에서 지금 적용 중인 1건: force_dt ≤ now 중 가장 최근(같은 시각이면 나중에 등록한 행) */
 	private Optional<AppVersionEntity> currentRelease(AppPlatform platform, LocalDateTime now) {
-		return Optional.ofNullable(versionMapper.selectOne(new QueryWrapper<AppVersionEntity>()
-				.eq("use_flg", UseFlag.USE).eq("platform", platform.name()).le("force_dt", now)
-				.orderByDesc("force_dt").orderByDesc("id").last("limit 1")));
+		return Optional.ofNullable(versionMapper.selectOne(Wrappers.lambdaQuery(AppVersionEntity.class)
+				.eq(AppVersionEntity::getUseFlg, UseFlag.USE).eq(AppVersionEntity::getPlatform, platform.name())
+				.le(AppVersionEntity::getForceDt, now)
+				.orderByDesc(AppVersionEntity::getForceDt).orderByDesc(AppVersionEntity::getId).last("limit 1")));
 	}
 
 	/** 예약된 것(force_dt > now) 전부 */
 	private List<AppVersionEntity> scheduledReleases(LocalDateTime now) {
-		return versionMapper.selectList(new QueryWrapper<AppVersionEntity>()
-				.eq("use_flg", UseFlag.USE).gt("force_dt", now));
+		return versionMapper.selectList(Wrappers.lambdaQuery(AppVersionEntity.class)
+				.eq(AppVersionEntity::getUseFlg, UseFlag.USE).gt(AppVersionEntity::getForceDt, now));
 	}
 
 	/** 시작/종료가 비었거나 뒤바뀐 행은 운영 실수로 보고 건너뛴다(점검으로 취급하지 않음) */

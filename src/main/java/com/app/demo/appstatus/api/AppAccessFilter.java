@@ -55,7 +55,7 @@ public class AppAccessFilter extends OncePerRequestFilter {
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
 			throws ServletException, IOException {
-		boolean maintenanceApplies = path(request).startsWith(properties.getMaintenancePathPrefix());
+		boolean maintenanceApplies = path(request).startsWith(properties.maintenancePathPrefix());
 		String platformHeader = request.getHeader(PLATFORM_HEADER);
 		String versionHeader = request.getHeader(VERSION_HEADER);
 		AccessDecision decision = access.decide(maintenanceApplies, platformHeader, versionHeader);

@@ -1,8 +1,9 @@
 package com.app.demo.auth.application;
 
+import com.app.demo.auth.config.AuthProperties;
 import com.app.demo.auth.config.OtpProperties;
 import com.app.demo.auth.domain.IdMasking;
-import com.app.demo.auth.domain.MfaClaims;
+import com.app.demo.auth.domain.ChallengeClaims;
 import com.app.demo.auth.domain.TokenProvider;
 import com.app.demo.auth.exception.AuthErrorCode;
 import com.app.demo.global.exception.BusinessException;
@@ -27,7 +28,7 @@ import org.springframework.stereotype.Service;
  * <ul>
  *   <li>MFA 챌린지: id/pw 통과 후 OTP 단계에서 사용. 기본 5분이고 OTP 를 발송할 때마다 연장되며(user_info.mfa_expires_at),
  *       토큰 자체의 만료(로그인 시점 + 15분)가 절대 상한이다.</li>
- *   <li>비밀번호 변경 챌린지: 새 비밀번호를 등록할 때 사용. 고정 5분.</li>
+ *   <li>비밀번호 변경 챌린지: 임시·만료 비밀번호를 바꿀 때 사용. 고정 시간(auth.password-change-challenge-seconds).</li>
  * </ul>
  */
 @Service
@@ -38,17 +39,19 @@ class ChallengeService {
 	private final UserInfoRepository infos;
 	private final TokenProvider tokens;
 	private final OtpProperties otpProps;
+	private final AuthProperties authProps;
 	private final AccountLockService accountLock;
 	private final Clock clock;
 
 	String issueMfa(String userId, DeviceInfo device) {
-		String jti = newJti(userId);
-		return tokens.createMfaToken(userId, jti, device, otpProps.getChallengeMaxSeconds());
+		String jti = newJti(userId, otpProps.challengeTtlSeconds());
+		return tokens.createMfaToken(userId, jti, device, otpProps.challengeMaxSeconds());
 	}
 
 	PasswordChangeChallenge issuePasswordChange(String userId, DeviceInfo device, PasswordChangeReason reason) {
-		String jti = newJti(userId);
-		String token = tokens.createPasswordChangeToken(userId, jti, device, otpProps.getChallengeTtlSeconds());
+		long ttlSeconds = authProps.passwordChangeChallengeSeconds();
+		String jti = newJti(userId, ttlSeconds);
+		String token = tokens.createPasswordChangeToken(userId, jti, device, ttlSeconds);
 		return PasswordChangeChallenge.with()
 				.userId(userId)
 				.challengeToken(token)
@@ -57,12 +60,12 @@ class ChallengeService {
 	}
 
 	Challenge loadMfa(String token) {
-		Optional<MfaClaims> parsed = tokens.parseMfaToken(token);
+		Optional<ChallengeClaims> parsed = tokens.parseMfaToken(token);
 		return load(parsed);
 	}
 
 	Challenge loadPasswordChange(String token) {
-		Optional<MfaClaims> parsed = tokens.parsePasswordChangeToken(token);
+		Optional<ChallengeClaims> parsed = tokens.parsePasswordChangeToken(token);
 		return load(parsed);
 	}
 
@@ -73,25 +76,27 @@ class ChallengeService {
 		}
 	}
 
-	/** 새 jti 와 기본 유효 시각(now + challenge-ttl)을 저장해 이전에 발급한 토큰을 무효화한다. */
-	private String newJti(String userId) {
-		infos.findOrCreate(userId);
+	/**
+	 * 새 jti 와 유효 시각(now + ttl)을 저장해 이전에 발급한 토큰을 무효화한다.
+	 * user_info 행은 로그인 1단계에서 이미 만들어졌다(LoginService 가 findOrCreate).
+	 */
+	private String newJti(String userId, long ttlSeconds) {
 		String jti = UUID.randomUUID().toString();
-		LocalDateTime expiresAt = LocalDateTime.now(clock).plusSeconds(otpProps.getChallengeTtlSeconds());
+		LocalDateTime expiresAt = LocalDateTime.now(clock).plusSeconds(ttlSeconds);
 		infos.issueChallenge(userId, jti, expiresAt);
 		return jti;
 	}
 
 	/** 서명/만료 → 사용자 존재 → 잠금 → 이용 가능 → 최신 jti·유효 시각. 잠금/정지 외에는 모두 만료로 처리한다. */
-	private Challenge load(Optional<MfaClaims> parsed) {
-		MfaClaims claims = parsed.orElseThrow(ChallengeService::expired);
+	private Challenge load(Optional<ChallengeClaims> parsed) {
+		ChallengeClaims claims = parsed.orElseThrow(ChallengeService::expired);
 		String maskedUserId = IdMasking.mask(claims.getUserId());
 		String deviceIdHash = Sha256.hex(claims.getDevice().getDeviceId());
 		AuthAuditContext.subject(maskedUserId, deviceIdHash);
 		User user = users.findById(claims.getUserId()).orElseThrow(ChallengeService::expired);
 		accountLock.checkLocked(user);
 		accountLock.checkUsable(user);
-		UserInfo info = infos.findOrCreate(user.getUserId());
+		UserInfo info = infos.find(user.getUserId()).orElseThrow(ChallengeService::expired);
 		if (!info.isCurrentChallenge(claims.getJti(), LocalDateTime.now(clock))) {
 			throw expired(); // 이미 사용했거나, 더 새로운 로그인이 발급됐거나, 유효 시각이 지남
 		}

@@ -6,13 +6,11 @@ import com.app.demo.auth.domain.ActiveSession;
 import com.app.demo.auth.domain.Session;
 import com.app.demo.auth.domain.SessionCheck;
 import com.app.demo.auth.domain.SessionStore;
-import com.app.demo.auth.exception.AuthErrorCode;
 import com.app.demo.global.security.AuthUser;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -51,16 +49,11 @@ public class SessionService {
 	/**
 	 * 요청에 쓰인 토큰이 현재 세션의 토큰인지 확인하고, 맞으면 무활동 만료를 연장한다(저장소 왕복 1번).
 	 *
-	 * @return 거부 사유. 통과하면 empty (SESSION_EXPIRED: 세션 없음 / SESSION_REPLACED: 다른 로그인으로 교체됨)
+	 * @return CURRENT: 통과 / MISSING: 세션 없음(→ 401 SESSION_EXPIRED) / REPLACED: 다른 로그인으로 교체됨(→ 401 SESSION_REPLACED)
 	 */
-	public Optional<AuthErrorCode> verify(AuthUser user) {
+	public SessionCheck verify(AuthUser user) {
 		Duration ttl = ttlUntil(user.getExpiresAt(), clock.instant());
-		SessionCheck check = store.checkAndExtend(user.getUserId(), user.getJti(), ttl);
-		return switch (check) {
-			case CURRENT -> Optional.empty();
-			case MISSING -> Optional.of(AuthErrorCode.SESSION_EXPIRED);
-			case REPLACED -> Optional.of(AuthErrorCode.SESSION_REPLACED);
-		};
+		return store.checkAndExtend(user.getUserId(), user.getJti(), ttl);
 	}
 
 	/** 세션 종료(계정 잠금 등). 이후 기존 토큰은 SESSION_EXPIRED */
@@ -87,7 +80,7 @@ public class SessionService {
 
 	/** min(무활동 만료, 토큰 남은 수명). 최소 1초 */
 	private Duration ttlUntil(Instant tokenExpiresAt, Instant now) {
-		Duration idle = Duration.ofMinutes(authProps.getSessionIdleMinutes());
+		Duration idle = Duration.ofMinutes(authProps.sessionIdleMinutes());
 		Duration remaining = Duration.between(now, tokenExpiresAt);
 		Duration ttl = remaining.compareTo(idle) < 0 ? remaining : idle;
 		return ttl.isNegative() || ttl.isZero() ? Duration.ofSeconds(1) : ttl;

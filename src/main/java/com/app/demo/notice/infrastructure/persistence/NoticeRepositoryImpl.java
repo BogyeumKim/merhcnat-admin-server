@@ -3,7 +3,8 @@ package com.app.demo.notice.infrastructure.persistence;
 import com.app.demo.notice.domain.Notice;
 import com.app.demo.notice.domain.NoticeImage;
 import com.app.demo.notice.domain.NoticeRepository;
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -23,21 +24,23 @@ class NoticeRepositoryImpl implements NoticeRepository {
 
 	@Override
 	public List<Notice> findPopups(LocalDateTime now) {
-		return mapper.selectList(visible(now).eq("popup", true).orderByAsc("priority").orderByDesc("id")).stream()
+		return mapper.selectList(visible(now).eq(NoticeEntity::getPopup, true)
+						.orderByAsc(NoticeEntity::getPriority).orderByDesc(NoticeEntity::getId)).stream()
 				.map(this::toDomain).toList();
 	}
 
 	@Override
 	public Optional<Notice> findLatest(LocalDateTime now) {
-		return mapper.selectList(visible(now).orderByDesc("created_at").orderByDesc("id").last("limit 1")).stream()
+		return mapper.selectList(visible(now).orderByDesc(NoticeEntity::getCreatedAt).orderByDesc(NoticeEntity::getId)
+						.last("limit 1")).stream()
 				.findFirst().map(this::toDomain);
 	}
 
 	/** 활성 + 노출 기간(시작/종료 null 은 제한 없음) 안의 공지 조건 */
-	private static QueryWrapper<NoticeEntity> visible(LocalDateTime now) {
-		return new QueryWrapper<NoticeEntity>().eq("active", true)
-				.and(w -> w.isNull("start_at").or().le("start_at", now))
-				.and(w -> w.isNull("end_at").or().ge("end_at", now));
+	private static LambdaQueryWrapper<NoticeEntity> visible(LocalDateTime now) {
+		return Wrappers.lambdaQuery(NoticeEntity.class).eq(NoticeEntity::getActive, true)
+				.and(w -> w.isNull(NoticeEntity::getStartAt).or().le(NoticeEntity::getStartAt, now))
+				.and(w -> w.isNull(NoticeEntity::getEndAt).or().ge(NoticeEntity::getEndAt, now));
 	}
 
 	private Notice toDomain(NoticeEntity e) {

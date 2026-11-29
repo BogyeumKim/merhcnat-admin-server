@@ -1,6 +1,7 @@
 package com.app.demo.auth.api.dto;
 
 import com.app.demo.auth.application.OtpSendCommand;
+import com.app.demo.auth.domain.OtpChannel;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.AccessLevel;
@@ -27,7 +28,7 @@ public class OtpSendRequest {
 	public OtpSendCommand toCommand() {
 		return OtpSendCommand.with()
 				.challengeToken(challengeToken)
-				.channel(channel)
+				.channel(OtpChannel.parse(channel).orElse(null)) // 문자열 → 수단은 여기서 한 번만 바꾼다
 				.create();
 	}
 }

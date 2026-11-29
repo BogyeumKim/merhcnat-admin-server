@@ -16,10 +16,6 @@ import com.app.demo.user.domain.UserInfoRepository;
 import com.app.demo.user.domain.UserRepository;
 import java.util.List;
 import java.util.Optional;
-import lombok.AccessLevel;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -27,7 +23,7 @@ import org.springframework.stereotype.Service;
 /**
  * 로그인 1단계: id/pw + 기기정보 검증(비밀번호는 이 단계에서만 받는다). 비밀키로 확인된 등록 기기 + loginType=MESSAGE 면 바로 로그인 완료,
  * 그 외(TOTP 는 항상, 비밀키가 없거나 틀림 포함)는 MFA_REQUIRED, 임시·만료 비밀번호는 PASSWORD_CHANGE_REQUIRED. 셋 다 200 이고 실패만 4xx 예외다.
- * 실패 횟수가 롤백되면 안 되므로 의도적으로 {@code @Transactional} 을 쓰지 않는다.
+ * 실패 횟수가 롤백되면 안 되므로 흐름 전체를 트랜잭션으로 묶지 않는다(성공 기록은 LoginCompletion 이 한 트랜잭션으로 묶는다).
  */
 @Service
 @RequiredArgsConstructor
@@ -54,7 +50,7 @@ public class LoginService {
 		// ── [1단계] 계정: id/pw → 이용 가능 → 로그인 유형 ──
 		User user = authenticate(cmd.getUserId(), cmd.getPassword());
 		LoginType type = user.loginType().orElseThrow(() -> new BusinessException(AuthErrorCode.UNSUPPORTED_LOGIN_TYPE));
-		UserInfo info = infos.findOrCreate(user.getUserId());
+		UserInfo info = infos.findOrCreate(user.getUserId()); // user_info 행을 만드는 유일한 곳(이후 단계는 조회만 한다)
 
 		// ── [2단계] 기기: 비밀키로 확인된 등록 기기가 아니면 OTP ──
 		boolean otpSkippable = type == LoginType.MESSAGE && info.isTrustedDevice(device.getDeviceId(), cmd.getDeviceSecret());
@@ -100,14 +96,14 @@ public class LoginService {
 				.userId(user.getUserId())
 				.loginType(type.getCode())
 				.userType(user.getUserType())
-				.deviceState(notice.getState())
+				.deviceState(notice.state())
 				.channels(channels)
 				.lastUsedChannel(lastUsedChannel)
 				.challengeToken(challengeToken)
-				.registeredUserIdMasked(notice.getRegisteredUserIdMasked())
-				.deviceRegisteredToOtherAccount(notice.getRegisteredToOtherAccount())
+				.registeredUserIdMasked(notice.registeredUserIdMasked())
+				.deviceRegisteredToOtherAccount(notice.registeredToOtherAccount())
 				.create();
-		return LoginStep.MfaRequired.of(challenge);
+		return new LoginStep.MfaRequired(challenge);
 	}
 
 	/** 수단별 마스킹된 수신처 */
@@ -124,7 +120,7 @@ public class LoginService {
 	/** 비밀번호 변경용 챌린지를 발급해 이유와 함께 안내한다. */
 	private LoginStep.PasswordChangeRequired passwordChangeRequired(User user, DeviceInfo device, PasswordChangeReason reason) {
 		PasswordChangeChallenge challenge = challenges.issuePasswordChange(user.getUserId(), device, reason);
-		return LoginStep.PasswordChangeRequired.of(challenge);
+		return new LoginStep.PasswordChangeRequired(challenge);
 	}
 
 	/**
@@ -137,35 +133,19 @@ public class LoginService {
 		}
 		String owner = infos.findUserIdByDeviceId(device.getDeviceId());
 		if (owner != null && !owner.equals(userId)) {
-			return DeviceNotice.with()
-					.state(DeviceState.CHANGED)
-					.registeredUserIdMasked(IdMasking.mask(owner))
-					.registeredToOtherAccount(Boolean.TRUE)
-					.create();
+			return new DeviceNotice(DeviceState.CHANGED, IdMasking.mask(owner), Boolean.TRUE);
 		}
 		if (info.getDeviceId() != null) {
-			return DeviceNotice.with()
-					.state(DeviceState.CHANGED)
-					.registeredUserIdMasked(IdMasking.mask(userId))
-					.create();
+			return new DeviceNotice(DeviceState.CHANGED, IdMasking.mask(userId), null);
 		}
 		return DeviceNotice.of(DeviceState.NONE);
 	}
 
 	/** MFA 안내에 실을 기기 상태와 부가 표시(응답에서 null 은 제외된다) */
-	@Getter
-	@Builder(builderMethodName = "with", buildMethodName = "create")
-	@AllArgsConstructor(access = AccessLevel.PRIVATE)
-	private static class DeviceNotice {
-
-		private final DeviceState state;
-
-		private final @Nullable String registeredUserIdMasked;
-
-		private final @Nullable Boolean registeredToOtherAccount;
+	private record DeviceNotice(DeviceState state, @Nullable String registeredUserIdMasked, @Nullable Boolean registeredToOtherAccount) {
 
 		static DeviceNotice of(DeviceState state) {
-			return DeviceNotice.with().state(state).create();
+			return new DeviceNotice(state, null, null);
 		}
 	}
 }

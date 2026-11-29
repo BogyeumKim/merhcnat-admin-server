@@ -21,6 +21,7 @@ import com.app.demo.user.domain.UserRepository;
 import java.time.Clock;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -35,7 +36,7 @@ class AccountLockServiceTest {
 	private final UserInfoRepository infos = mock(UserInfoRepository.class);
 	private final SessionService sessions = mock(SessionService.class);
 	private final AccountLockService service =
-			new AccountLockService(users, infos, sessions, new AuthProperties(5, 90, 15), Clock.system(ZoneId.of("Asia/Seoul")));
+			new AccountLockService(users, infos, sessions, new AuthProperties(5, 90, 15, 300), Clock.system(ZoneId.of("Asia/Seoul")));
 
 	private final User user = User.with()
 			.userId(USER_ID)
@@ -45,7 +46,7 @@ class AccountLockServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		given(infos.findOrCreate(USER_ID)).willReturn(UserInfo.with().userId(USER_ID).create());
+		given(infos.find(USER_ID)).willReturn(Optional.of(UserInfo.with().userId(USER_ID).create()));
 	}
 
 	@Test

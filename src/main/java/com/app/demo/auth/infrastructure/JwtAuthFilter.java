@@ -3,6 +3,7 @@ package com.app.demo.auth.infrastructure;
 import com.app.demo.auth.application.SessionService;
 import com.app.demo.auth.domain.IdMasking;
 import com.app.demo.auth.domain.TokenProvider;
+import com.app.demo.auth.exception.AuthErrorCode;
 import com.app.demo.global.exception.CommonErrorCode;
 import com.app.demo.global.exception.LogSafe;
 import com.app.demo.global.security.AuthAuditContext;
@@ -50,10 +51,11 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 	private void authenticateIfCurrent(HttpServletRequest request, AuthUser user) {
 		AuthAuditContext.subject(IdMasking.mask(user.getUserId()), user.getDeviceIdHash());
 		try {
-			sessions.verify(user).ifPresentOrElse(
-					reason -> SecurityErrorHandler.reject(request, reason),
-					() -> SecurityContextHolder.getContext()
-							.setAuthentication(authenticated(user)));
+			switch (sessions.verify(user)) {
+				case CURRENT -> SecurityContextHolder.getContext().setAuthentication(authenticated(user));
+				case MISSING -> SecurityErrorHandler.reject(request, AuthErrorCode.SESSION_EXPIRED);
+				case REPLACED -> SecurityErrorHandler.reject(request, AuthErrorCode.SESSION_REPLACED);
+			}
 		} catch (DataAccessException e) {
 			log.error("[SESSION_STORE_UNAVAILABLE] {} - {}", LogSafe.target(request), e.getClass().getSimpleName());
 			SecurityErrorHandler.reject(request, CommonErrorCode.SESSION_STORE_UNAVAILABLE);
