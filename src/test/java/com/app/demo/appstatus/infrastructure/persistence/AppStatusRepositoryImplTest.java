@@ -12,8 +12,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
 
 /** 점검 기간 조회는 use_flg = 1(사용) 이고 아직 끝나지 않은 행만 돌려준다. 테스트가 넣은 행은 끝나면 지운다. */
+@ActiveProfiles("local") // DB·Redis 접속 정보와 테스트용 비밀 값은 application-local.yaml 에 있다
 @SpringBootTest
 class AppStatusRepositoryImplTest {
 

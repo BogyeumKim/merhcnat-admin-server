@@ -66,7 +66,7 @@ public class OtpService {
 
 		// ── [3단계] 발송: 횟수 예약 → 해시 저장 → 발송 ──
 		LocalDateTime now = LocalDateTime.now(clock);
-		int remainingSends = reserveSend(ch, channel, now);
+		int remainingSends = reserveSend(ch, now);
 		String code = generateCode();
 		// 평문은 저장하지 않고 해시만 저장
 		String codeHash = hasher.hash(user.getUserId(), code);
@@ -163,11 +163,10 @@ public class OtpService {
 	 *
 	 * @return 이 챌린지에서 남은 발송 횟수
 	 */
-	private int reserveSend(Challenge ch, OtpChannel channel, LocalDateTime now) {
+	private int reserveSend(Challenge ch, LocalDateTime now) {
 		String userId = ch.getUser().getUserId();
 		LocalDateTime challengeExpiry = extendedChallengeExpiry(ch, now);
-		boolean reserved = infos.reserveOtpSend(userId, ch.getClaims().getJti(), channel.name(),
-				otpProps.getMaxSendsPerChallenge(), challengeExpiry, now);
+		boolean reserved = infos.reserveOtpSend(userId, ch.getClaims().getJti(), otpProps.getMaxSendsPerChallenge(), challengeExpiry);
 		UserInfo after = infos.findOrCreate(userId);
 		if (!reserved) {
 			throw sendRejection(after);

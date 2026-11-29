@@ -13,13 +13,15 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UrlPathHelper;
 
 /**
  * 인증 감사 로그: 인증 관련 요청 1건당 결과를 {@code AUTH_AUDIT} 로거에 한 줄로 남긴다.
  * <pre>event=LOGIN result=MFA_REQUIRED status=200 user=mfa**ll ip=10.0.0.1 device=3fa2b1c9 integrity=UNVERIFIED</pre>
  * 시각은 로그 패턴이 붙인다. 비밀번호·OTP·토큰·연락처·기기 비밀키는 절대 남기지 않는다.
- * Spring Security 필터보다 바깥에서 동작해 401(토큰 없음)까지 기록하고, IP 는 프록시 뒤에서도
- * {@code server.forward-headers-strategy: framework} 로 X-Forwarded-For 가 반영된 값을 쓴다.
+ * Spring Security 필터보다 바깥에서 동작해 401(토큰 없음)까지 기록한다. IP 는 Tomcat RemoteIpValve 가
+ * 신뢰하는 프록시(server.tomcat.remoteip.internal-proxies)가 보낸 X-Forwarded-For 만 반영한 값이다.
+ * 이벤트는 디코드된 애플리케이션 내부 경로로 찾아 {@code /%61pi/...} 같은 인코딩 경로로 기록을 피할 수 없다.
  */
 @Slf4j(topic = "AUTH_AUDIT") // 감사 로그는 전용 로거 이름으로 분리해 별도 파일·수집기로 보낼 수 있게 한다
 @Component
@@ -55,7 +57,7 @@ public class AuthAuditFilter extends OncePerRequestFilter {
 	}
 
 	private static @Nullable String event(HttpServletRequest request) {
-		return EVENTS.get(request.getMethod() + " " + request.getRequestURI());
+		return EVENTS.get(request.getMethod() + " " + UrlPathHelper.defaultInstance.getPathWithinApplication(request));
 	}
 
 	/** 처리 중 기록된 code. 없으면 200 은 SUCCESS, 그 외는 HTTP status 로 남긴다. */

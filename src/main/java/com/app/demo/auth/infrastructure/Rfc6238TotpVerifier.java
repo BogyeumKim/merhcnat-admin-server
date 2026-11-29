@@ -9,6 +9,7 @@ import java.security.MessageDigest;
 import java.time.Clock;
 import java.util.Locale;
 import java.util.OptionalLong;
+import java.util.regex.Pattern;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import lombok.RequiredArgsConstructor;
@@ -22,13 +23,14 @@ class Rfc6238TotpVerifier implements TotpVerifier {
 
 	/** 코드가 바뀌는 주기(초) */
 	private static final long STEP_SECONDS = 30L;
+	private static final Pattern SIX_DIGITS = Pattern.compile("[0-9]{6}");
 	private static final String BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
 	private final Clock clock;
 
 	@Override
 	public OptionalLong verify(String base32Secret, String code) {
-		if (code.length() != 6 || !code.chars().allMatch(Character::isDigit)) {
+		if (!SIX_DIGITS.matcher(code).matches()) { // ASCII 0-9 만 허용(유니코드 숫자 제외)
 			return OptionalLong.empty();
 		}
 		byte[] key = decodeBase32(base32Secret);

@@ -71,3 +71,13 @@ tasks.withType(JavaCompile).configureEach {
 tasks.named('test') {
 	useJUnitPlatform()
 }
+
+// 로컬 실행(./gradlew bootRun)은 local 프로필로 뜬다. 배포 jar 에는 기본 프로필이 없다
+tasks.named('bootRun') {
+	systemProperty 'spring.profiles.active', 'local'
+}
+
+// 개발용 설정(DB 비밀번호·고정 OTP·개발 키)은 배포 jar 에 넣지 않는다
+tasks.named('bootJar') {
+	exclude '**/application-local.*'
+}

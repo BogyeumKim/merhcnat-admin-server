@@ -1,5 +1,9 @@
 server:
-  forward-headers-strategy: framework   # 프록시 뒤에서 X-Forwarded-For 의 실제 클라이언트 IP 를 쓴다(감사 로그)
+  # 프록시 뒤 실제 클라이언트 IP(감사 로그): Tomcat RemoteIpValve 가 신뢰하는 프록시가 보낸 X-Forwarded-For 만 반영한다.
+  # (framework 방식은 아무 클라이언트의 X-Forwarded-Prefix·For 까지 믿어 경로·IP 를 위조할 수 있어 쓰지 않는다)
+  # 신뢰 프록시 기본값은 사설 대역(10/8, 172.16/12, 192.168/16, 127/8 등). 운영 LB 대역이 다르면 운영 프로필에서
+  # server.tomcat.remoteip.internal-proxies 를 정규식으로 지정한다.
+  forward-headers-strategy: native
   error:                                # 오류 응답에 내부 정보를 넣지 않는다(실제 응답은 EnvelopeErrorController 가 공통 봉투로 쓴다)
     include-stacktrace: never
     include-message: never
@@ -11,8 +15,8 @@ server:
 spring:
   application:
     name: demo
-  profiles:
-    default: local      # 프로필 미지정 시 application-local.yaml(git 제외, DB 비밀번호 등)을 읽는다
+  # 기본 프로필은 두지 않는다. 로컬은 bootRun(build.gradle)·IDE 실행 설정에서 local 을 켜고,
+  # application-local.yaml(git 제외, DB 비밀번호·개발용 비밀 값)은 배포 jar 에 넣지 않는다
   datasource:
     # 로컬 MySQL, 스키마 app
     url: jdbc:mysql://localhost:3306/app?useSSL=false&serverTimezone=Asia/Seoul&characterEncoding=UTF-8&allowPublicKeyRetrieval=true
@@ -22,7 +26,7 @@ spring:
   jackson:
     default-property-inclusion: non_null   # null 필드는 응답에서 제외
   data:
-    redis:                # 로그인 세션 저장소(auth:session:{userId}). 로컬은 비밀번호 없음
+    redis:                # 로그인 세션 저장소({auth:session}:<userId>, Cluster 해시 태그로 목록 키와 같은 슬롯). 로컬은 비밀번호 없음
       host: localhost
       port: 6379
 
@@ -83,5 +87,6 @@ logbook:
       - accessToken
       - challengeToken
       - expoPushToken
+      - deviceId               # 기기 ID(원문은 다른 계정 기기 조회·등록 해제에 쓰일 수 있어 로그에 남기지 않는다)
       - token                  # 기기 무결성 토큰(device.integrity.token)
       - nonce                  # 무결성 nonce(요청·응답)

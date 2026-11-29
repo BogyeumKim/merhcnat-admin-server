@@ -19,7 +19,7 @@ public interface UserInfoRepository {
 	void markLocked(String userId, LocalDateTime at);
 
 	// ── MFA 챌린지 (일회용, 최신 1개만 유효) ──
-	/** 새 챌린지 jti 와 유효 시각 저장 (이전 토큰은 자동 무효화, 챌린지당 발송 횟수 0 으로 초기화) */
+	/** 새 챌린지 jti 와 유효 시각 저장 (이전 토큰은 자동 무효화, 챌린지당 발송 횟수 0, 이전 로그인의 OTP 폐기) */
 	void issueChallenge(String userId, String jti, LocalDateTime expiresAt);
 
 	/** jti 가 현재 값일 때만 소진. 소진했으면 true */
@@ -30,7 +30,7 @@ public interface UserInfoRepository {
 
 	/**
 	 * OTP 발송 1회를 원자적으로 예약한다. 아래 조건을 모두 만족할 때만 UPDATE 한 문장으로 발송 횟수를 +1 하고
-	 * 발송 수단·시각을 기록하고 챌린지 유효 시각을 challengeExtendedUntil 로 연장한다(동시 요청이 몰려도 조건을 통과한 1건만 예약된다).
+	 * 챌린지 유효 시각을 challengeExtendedUntil 로 연장한다(동시 요청이 몰려도 조건을 통과한 1건만 예약된다).
 	 * <ul>
 	 *   <li>챌린지(jti)가 그대로</li>
 	 *   <li>챌린지당 상한 안 (수단 합산)</li>
@@ -38,8 +38,7 @@ public interface UserInfoRepository {
 	 *
 	 * @return 예약에 성공하면 true, 하나라도 어긋나면 false
 	 */
-	boolean reserveOtpSend(String userId, String jti, String channel, int maxPerChallenge,
-			LocalDateTime challengeExtendedUntil, LocalDateTime now);
+	boolean reserveOtpSend(String userId, String jti, int maxPerChallenge, LocalDateTime challengeExtendedUntil);
 
 	/** 저장된 해시가 그대로일 때만 비움(1회용). 성공하면 true */
 	boolean consumeOtp(String userId, String codeHash);

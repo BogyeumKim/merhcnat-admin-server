@@ -12,6 +12,7 @@ import com.app.demo.appstatus.domain.AppStatus;
 import com.app.demo.appstatus.domain.AppVersion;
 import com.app.demo.appstatus.domain.MaintenanceWindow;
 import com.app.demo.appstatus.domain.VersionRelease;
+import java.net.URI;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -24,8 +25,10 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.context.ActiveProfiles;
 
 /** 점검 기간(503)·필수 버전(403)·버전 헤더 검증(400)이 로그인 전/후 모든 /api 요청에 적용되는지 검증한다. */
+@ActiveProfiles("local") // DB·Redis 접속 정보와 테스트용 비밀 값은 application-local.yaml 에 있다
 @SpringBootTest
 @AutoConfigureMockMvc
 class AppAccessFilterTest {
@@ -73,6 +76,18 @@ class AppAccessFilterTest {
 				.andExpect(jsonPath("$.data.startedAt").value(iso(window.getFrom())))
 				.andExpect(jsonPath("$.data.endsAt").value(iso(window.getTo())))
 				.andExpect(jsonPath("$.data.impact").doesNotExist());
+	}
+
+	@Test
+	@DisplayName("퍼센트 인코딩 경로(/%61pi/...)나 X-Forwarded-Prefix 로도 점검 차단을 피할 수 없다")
+	void encodedPathOrForwardedPrefixCannotBypass() throws Exception {
+		stubStatus(windowFromNow(-1, 1));
+		mvc.perform(get(URI.create("/%61pi/home/summary")))
+				.andExpect(status().isServiceUnavailable())
+				.andExpect(jsonPath("$.code").value("MAINTENANCE"));
+		mvc.perform(get("/api/home/summary").header("X-Forwarded-Prefix", "/x"))
+				.andExpect(status().isServiceUnavailable())
+				.andExpect(jsonPath("$.code").value("MAINTENANCE"));
 	}
 
 	@Test

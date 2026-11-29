@@ -14,11 +14,13 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
 
 /**
  * 필수 버전 조회: use_flg = 1 인 행 중 플랫폼별 "지금 적용 중 1건 + 예약된 것 전부".
  * 실행 중인 서버의 현재 필수 버전에 영향을 주지 않도록 2099년 이후 행만 넣고, 넣은 행만 지운다.
  */
+@ActiveProfiles("local") // DB·Redis 접속 정보와 테스트용 비밀 값은 application-local.yaml 에 있다
 @SpringBootTest
 class AppVersionRepositoryTest {
 

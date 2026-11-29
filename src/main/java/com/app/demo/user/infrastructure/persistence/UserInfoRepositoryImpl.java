@@ -52,8 +52,10 @@ class UserInfoRepositoryImpl implements UserInfoRepository {
 
 	@Override
 	public void issueChallenge(String userId, String jti, LocalDateTime expiresAt) {
+		// 이전 로그인에서 보낸 OTP 는 새 챌린지에서 쓸 수 없도록 함께 비운다
 		mapper.update(null, new UpdateWrapper<UserInfoEntity>().eq("user_id", userId)
-				.set("mfa_jti", jti).set("mfa_expires_at", expiresAt).set("otp_send_count", 0));
+				.set("mfa_jti", jti).set("mfa_expires_at", expiresAt).set("otp_send_count", 0)
+				.set("otp_code_hash", null).set("otp_channel", null).set("otp_expires_at", null));
 	}
 
 	@Override
@@ -71,11 +73,11 @@ class UserInfoRepositoryImpl implements UserInfoRepository {
 	}
 
 	@Override
-	public boolean reserveOtpSend(String userId, String jti, String channel, int maxPerChallenge,
-			LocalDateTime challengeExtendedUntil, LocalDateTime now) {
+	public boolean reserveOtpSend(String userId, String jti, int maxPerChallenge, LocalDateTime challengeExtendedUntil) {
+		// 수단·코드는 여기서 바꾸지 않는다. saveOtp 가 해시·수단·만료를 한 문장으로 함께 바꿔 "새 수단 + 이전 코드" 조합이 생기지 않는다
 		return mapper.update(null, new UpdateWrapper<UserInfoEntity>()
 				.setSql("otp_send_count = otp_send_count + 1")
-				.set("otp_channel", channel).set("otp_sent_at", now).set("mfa_expires_at", challengeExtendedUntil)
+				.set("mfa_expires_at", challengeExtendedUntil)
 				.eq("user_id", userId).eq("mfa_jti", jti)
 				.lt("otp_send_count", maxPerChallenge)) == 1;
 	}

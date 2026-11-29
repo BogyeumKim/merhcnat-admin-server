@@ -23,9 +23,4 @@ public class Session {
 
 	/** 로그인 완료 시각 */
 	private final Instant issuedAt;
-
-	/** 요청에 쓰인 토큰이 이 세션의 토큰인지 */
-	public boolean isCurrent(String tokenJti) {
-		return jti.equals(tokenJti);
-	}
 }

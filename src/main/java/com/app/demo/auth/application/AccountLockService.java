@@ -7,9 +7,12 @@ import com.app.demo.auth.exception.AuthErrorCode;
 import com.app.demo.global.api.ErrorData;
 import com.app.demo.global.exception.BusinessException;
 import com.app.demo.global.exception.ErrorCode;
+import com.app.demo.user.domain.PasswordHash;
 import com.app.demo.user.domain.User;
 import com.app.demo.user.domain.UserInfoRepository;
 import com.app.demo.user.domain.UserRepository;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -28,35 +31,52 @@ import org.springframework.stereotype.Service;
  * <p>비밀 값 비교는 "예약 → 비교 → 성공 시 환불" 순서로 한다. 비교하기 전에 오류 횟수를 원자적으로 +1 해 두므로
  * 동시 요청이 몰려도 한도(max)를 넘는 비교는 일어나지 않는다.
  *
+ * <p>잠긴 계정은 비밀번호를 더 비교하지 않는다. 비교하면 잠근 뒤에도 "맞음/틀림" 응답 차이로 비밀번호를 무제한 대입할 수 있다.
+ * 잠기는 순간 기존 로그인 세션도 끊는다.
+ *
  * <p>실패 횟수 증가는 예외가 던져져도 반드시 남아야 하므로 의도적으로 {@code @Transactional} 을 쓰지 않는다.
  */
 @Service
 @RequiredArgsConstructor
 public class AccountLockService {
 
+	/** 없는 아이디 처리 시 비교 대상으로 쓰는 임의 해시(응답 시간 맞춤용) */
+	private static final byte[] DUMMY_HASH = PasswordHash.of("dummy-password").getBytes(StandardCharsets.UTF_8);
+
 	private final UserRepository users;
 	private final UserInfoRepository infos;
+	private final SessionService sessions;
 	private final AuthProperties authProps;
 	private final Clock clock;
 
 	/**
-	 * 로그인 1단계의 비밀번호 확인. 아이디 존재·잠금 여부를 숨기기 위해 비밀번호가 틀리면 항상 같은
-	 * 401 INVALID_CREDENTIALS(data 없음)를 던지고, 잠금(400 ACCOUNT_LOCKED)은 비밀번호가 맞았을 때만 알려 준다.
+	 * 로그인 1단계의 비밀번호 확인. 틀리면 없는 아이디와 같은 401 INVALID_CREDENTIALS(data 없음)를 던진다.
+	 * 한도에 도달해 잠기는 순간과 이미 잠긴 계정은 비밀번호와 관계없이 400 ACCOUNT_LOCKED 다(잠긴 계정의 존재는 드러난다).
 	 */
 	public void verifyLoginPassword(User user, String password) {
 		String userId = user.getUserId();
 		if (!users.reserveAttempt(userId, maxFailCount())) {
-			// 이미 잠긴 계정: 횟수는 더 세지 않고, 비밀번호가 맞을 때만 잠금 사실을 알려 준다
-			throw user.passwordMatches(password) ? alreadyLocked(userId) : invalidCredentials();
+			throw alreadyLocked(userId); // 이미 잠긴 계정: 비밀번호를 비교하지 않는다(대입 방지)
 		}
 		if (user.passwordMatches(password)) {
 			users.refundAttempt(userId);
 			return;
 		}
 		if (remainingAttempts(userId) <= 0) {
-			lockNow(userId); // 잠그되 응답은 다른 실패와 똑같이 401
+			throw lockNow(userId);
 		}
 		throw invalidCredentials();
+	}
+
+	/**
+	 * 없는 아이디의 로그인 실패. 있는 아이디가 틀렸을 때와 같은 단계(조건부 UPDATE → 해시 비교 → 횟수 조회)를 거쳐
+	 * 응답 시간으로 아이디 존재를 알 수 없게 한다. 행이 없으므로 실제로 바뀌는 데이터는 없다.
+	 */
+	public BusinessException unknownUser(String userId, String password) {
+		users.reserveAttempt(userId, maxFailCount());
+		MessageDigest.isEqual(PasswordHash.of(password).getBytes(StandardCharsets.UTF_8), DUMMY_HASH);
+		users.failCount(userId);
+		return invalidCredentials();
 	}
 
 	/**
@@ -112,10 +132,11 @@ public class AccountLockService {
 		return maxFailCount() - users.failCount(userId);
 	}
 
-	/** 한도에 도달한 시각을 기록하고 400 ACCOUNT_LOCKED 예외를 만든다. */
+	/** 한도에 도달한 시각을 기록하고 로그인 세션을 끊은 뒤 400 ACCOUNT_LOCKED 예외를 만든다. */
 	private BusinessException lockNow(String userId) {
 		LocalDateTime now = LocalDateTime.now(clock).withNano(0);
 		infos.markLocked(userId, now);
+		sessions.end(userId); // 잠긴 계정의 기존 토큰도 즉시 무효(SESSION_EXPIRED)
 		return lockedError(userId, now);
 	}
 

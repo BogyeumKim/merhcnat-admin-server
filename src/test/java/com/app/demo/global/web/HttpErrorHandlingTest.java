@@ -31,11 +31,13 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.test.context.ActiveProfiles;
 
 /**
  * 공격자가 임의의 경로·메서드·헤더·본문을 보냈을 때 항상 오류 응답(ErrorResponse {code, message}) + 올바른 4xx 가 나가는지 검증한다.
  * 비인증 요청은 경로 존재 여부와 상관없이 401, 인증된 요청은 404/405/406/415/400/413 으로 구분된다.
  */
+@ActiveProfiles("local") // DB·Redis 접속 정보와 테스트용 비밀 값은 application-local.yaml 에 있다
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(HttpErrorHandlingTest.ProbeController.class)
