@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ZSetOperations.TypedTuple;
 import org.springframework.data.redis.core.script.RedisScript;
@@ -74,6 +75,25 @@ class RedisSessionStore implements SessionStore {
 			return 1
 			""", Long.class);
 
+	/**
+	 * 본인 로그아웃: 세션의 jti 가 요청 토큰의 jti 와 같을 때만 삭제한다(교체된 옛 토큰으로 새 기기 세션을 지우지 못하게).
+	 * 반환값 0 = 세션 없음, 1 = 현재 세션(삭제함), 2 = 다른 jti(지우지 않음).
+	 * KEYS[1] = 세션 키, KEYS[2] = 목록 키 / ARGV[1] = 요청 토큰 jti, ARGV[2] = userId
+	 */
+	private static final RedisScript<Long> DELETE_IF_CURRENT = RedisScript.of("""
+			local value = redis.call('GET', KEYS[1])
+			if not value then
+			  redis.call('ZREM', KEYS[2], ARGV[2])        -- 무활동으로 사라진 세션의 흔적 정리
+			  return 0
+			end
+			if cjson.decode(value)['jti'] ~= ARGV[1] then
+			  return 2                                    -- 다른 기기의 새 세션: 지우지 않는다
+			end
+			redis.call('DEL', KEYS[1])
+			redis.call('ZREM', KEYS[2], ARGV[2])
+			return 1
+			""", Long.class);
+
 	private final StringRedisTemplate redis;
 	private final JsonMapper jsonMapper;
 	private final Clock clock;
@@ -88,15 +108,18 @@ class RedisSessionStore implements SessionStore {
 	public SessionCheck checkAndExtend(String userId, String tokenJti, Duration ttl) {
 		Long result = redis.execute(CHECK_AND_EXTEND, List.of(key(userId), INDEX_KEY),
 				tokenJti, millis(ttl), expiresAtMillis(ttl), userId);
-		if (result == null || result == 0) {
-			return SessionCheck.MISSING;
-		}
-		return result == 1 ? SessionCheck.CURRENT : SessionCheck.REPLACED;
+		return toSessionCheck(result);
 	}
 
 	@Override
 	public void delete(String userId) {
 		redis.execute(DELETE, List.of(key(userId), INDEX_KEY), userId);
+	}
+
+	@Override
+	public SessionCheck deleteIfCurrent(String userId, String tokenJti) {
+		Long result = redis.execute(DELETE_IF_CURRENT, List.of(key(userId), INDEX_KEY), tokenJti, userId);
+		return toSessionCheck(result);
 	}
 
 	/** 만료 원소 정리(ZREMRANGEBYSCORE) → 최근 활동순 페이지(ZREVRANGEBYSCORE WITHSCORES) → 세션 상세(MGET). 왕복 3회 */
@@ -127,6 +150,14 @@ class RedisSessionStore implements SessionStore {
 	public long countActive() {
 		Long count = redis.opsForZSet().count(INDEX_KEY, nowScore(), Double.POSITIVE_INFINITY);
 		return count == null ? 0 : count;
+	}
+
+	/** Lua 반환값(0 없음 / 1 현재 / 2 다른 jti) → 결과 */
+	private static SessionCheck toSessionCheck(@Nullable Long result) {
+		if (result == null || result == 0) {
+			return SessionCheck.MISSING;
+		}
+		return result == 1 ? SessionCheck.CURRENT : SessionCheck.REPLACED;
 	}
 
 	private static ActiveSession toActiveSession(TypedTuple<String> entry, Session session) {

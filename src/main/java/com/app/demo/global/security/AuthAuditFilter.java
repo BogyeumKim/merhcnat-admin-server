@@ -42,6 +42,7 @@ public class AuthAuditFilter extends OncePerRequestFilter {
 			"POST /api/auth/otp/send", "OTP_SEND",
 			"POST /api/auth/otp/verify", "OTP_VERIFY",
 			"POST /api/auth/password/temp", "PASSWORD_TEMP",
+			"POST /api/auth/logout", "LOGOUT",
 			"PUT /api/users/me/password", "PASSWORD_CHANGE",
 			"PUT /api/devices/me", "DEVICE_PUSH_UPDATE");
 

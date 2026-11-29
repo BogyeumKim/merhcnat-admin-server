@@ -6,12 +6,14 @@ import com.app.demo.auth.domain.ActiveSession;
 import com.app.demo.auth.domain.Session;
 import com.app.demo.auth.domain.SessionCheck;
 import com.app.demo.auth.domain.SessionStore;
+import com.app.demo.global.security.AuthAuditContext;
 import com.app.demo.global.security.AuthUser;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 /**
@@ -20,6 +22,7 @@ import org.springframework.stereotype.Service;
  *   <li>로그인 최종 성공: 새 토큰의 jti 로 세션을 저장 → 다른 기기(또는 이전) 토큰은 즉시 무효</li>
  *   <li>보호된 요청: 토큰의 jti 가 세션과 같아야 통과하고, 통과할 때만 무활동 만료를 연장한다(교체된 옛 토큰은 연장하지 못한다)</li>
  *   <li>비밀번호 변경: 같은 기기로 새 토큰을 발급해 세션을 교체 → 이전 토큰은 SESSION_REPLACED</li>
+ *   <li>본인 로그아웃: 요청 토큰이 현재 세션일 때만 삭제 → 그 토큰은 SESSION_EXPIRED (교체된 옛 토큰으로는 새 세션을 지우지 못한다)</li>
  *   <li>계정 잠금: 세션 삭제 → 기존 토큰은 SESSION_EXPIRED</li>
  *   <li>관리자: 로그인 중인 세션 목록·수 조회, 강제 로그아웃(세션 삭제 → SESSION_EXPIRED)</li>
  * </ul>
@@ -29,6 +32,10 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class SessionService {
+
+	/** 감사 로그 결과: 세션을 지웠다 / 지울 세션이 없었다(이미 만료·교체·토큰 없음) */
+	private static final String LOGGED_OUT = "LOGGED_OUT";
+	private static final String LOGOUT_NO_SESSION = "NO_SESSION";
 
 	private final SessionStore store;
 	private final AuthProperties authProps;
@@ -56,6 +63,21 @@ public class SessionService {
 		return store.checkAndExtend(user.getUserId(), user.getJti(), ttl);
 	}
 
+	/**
+	 * 본인 로그아웃(POST /api/auth/logout). 멱등: 지울 세션이 없어도 성공이다.
+	 * user 는 JWT 필터가 "현재 세션의 토큰"으로 확인한 경우에만 있다. 없으면(토큰 없음·무효·만료·세션 없음·다른 기기로 교체됨)
+	 * 지울 세션이 없거나 지우면 안 되는 세션(새 기기)이므로 아무것도 하지 않는다.
+	 * 관리자 강제 로그아웃({@link #forceLogout})과 달리 jti 가 같을 때만 지운다(필터 확인과 삭제 사이에 새 로그인이 끼어든 경우 대비).
+	 */
+	public void logout(@Nullable AuthUser user) {
+		if (user == null) {
+			AuthAuditContext.result(LOGOUT_NO_SESSION);
+			return;
+		}
+		SessionCheck deleted = store.deleteIfCurrent(user.getUserId(), user.getJti());
+		AuthAuditContext.result(deleted == SessionCheck.CURRENT ? LOGGED_OUT : LOGOUT_NO_SESSION);
+	}
+
 	/** 세션 종료(계정 잠금 등). 이후 기존 토큰은 SESSION_EXPIRED */
 	void end(String userId) {
 		store.delete(userId);
@@ -73,7 +95,7 @@ public class SessionService {
 		return store.countActive();
 	}
 
-	/** 강제 로그아웃. 그 사용자의 다음 요청은 401 SESSION_EXPIRED 가 되어 앱이 로그인 화면으로 간다 */
+	/** 관리자 강제 로그아웃(토큰과 무관하게 그 사용자의 세션을 지운다). 그 사용자의 다음 요청은 401 SESSION_EXPIRED 가 되어 앱이 로그인 화면으로 간다 */
 	public void forceLogout(String userId) {
 		end(userId);
 	}

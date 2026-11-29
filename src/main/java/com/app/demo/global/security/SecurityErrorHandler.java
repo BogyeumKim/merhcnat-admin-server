@@ -41,6 +41,11 @@ public class SecurityErrorHandler implements AuthenticationEntryPoint, AccessDen
 		request.setAttribute(REJECTION, reason);
 	}
 
+	/** JWT 필터가 세션 저장소(Redis)에 접근하지 못해 인증을 거부했는가 */
+	public static boolean isSessionStoreUnavailable(HttpServletRequest request) {
+		return request.getAttribute(REJECTION) == CommonErrorCode.SESSION_STORE_UNAVAILABLE;
+	}
+
 	@Override
 	public void commence(HttpServletRequest request, HttpServletResponse response, AuthenticationException e)
 			throws IOException {

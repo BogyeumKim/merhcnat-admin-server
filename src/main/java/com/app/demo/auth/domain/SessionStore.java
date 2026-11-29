@@ -21,6 +21,13 @@ public interface SessionStore {
 	/** 세션을 지우고 목록에서도 뺀다. 이후 그 사용자의 토큰은 SESSION_EXPIRED */
 	void delete(String userId);
 
+	/**
+	 * 세션의 jti 가 tokenJti 와 같을 때만 세션을 지우고 목록에서도 뺀다(본인 로그아웃). 저장소 왕복 1번.
+	 *
+	 * @return CURRENT: 지웠다 / MISSING: 세션 없음 / REPLACED: 다른 로그인의 세션이라 지우지 않았다
+	 */
+	SessionCheck deleteIfCurrent(String userId, String tokenJti);
+
 	/** 로그인 중인 세션을 최근 활동순으로 offset 부터 limit 개 (만료된 목록 원소는 먼저 정리한다) */
 	List<ActiveSession> activeSessions(int offset, int limit);
 
