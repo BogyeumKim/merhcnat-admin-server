@@ -84,6 +84,7 @@ class ChallengeService {
 		String jti = UUID.randomUUID().toString();
 		LocalDateTime expiresAt = LocalDateTime.now(clock).plusSeconds(ttlSeconds);
 		infos.issueChallenge(userId, jti, expiresAt);
+		AuthAuditContext.loginAttempt(jti); // 감사 로그의 로그인 시도 ID(jti 해시 앞자리)
 		return jti;
 	}
 
@@ -93,6 +94,7 @@ class ChallengeService {
 		String maskedUserId = IdMasking.mask(claims.getUserId());
 		String deviceIdHash = Sha256.hex(claims.getDevice().getDeviceId());
 		AuthAuditContext.subject(maskedUserId, deviceIdHash);
+		AuthAuditContext.loginAttempt(claims.getJti());
 		User user = users.findById(claims.getUserId()).orElseThrow(ChallengeService::expired);
 		accountLock.checkLocked(user);
 		accountLock.checkUsable(user);

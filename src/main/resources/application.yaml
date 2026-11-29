@@ -124,3 +124,23 @@ management:
     health:
       show-details: never
       show-components: never
+  # 관측성(OpenTelemetry). 지금은 수집기가 없어 로그 상관용 traceId·spanId 만 쓴다(Boot 가 로그 패턴·JSON 로그에 자동으로 넣는다).
+  # 수집기(OpenTelemetry Collector → Tempo/Jaeger 등)를 붙일 때: tracing.export.otlp.enabled 를 true 로 바꾸고
+  # opentelemetry.tracing.export.otlp.endpoint(예: http://collector:4318/v1/traces)와 tracing.sampling.probability 를 정한다.
+  # 로그의 traceId 는 샘플링과 관계없이 모든 요청에 붙는다(샘플링은 수집기 전송량만 정한다).
+  # 주의: 앱이 보낸 traceparent 헤더를 그대로 이어받는다(W3C 기본 전파). 수집기를 붙이면 공개 클라이언트가 sampled 플래그로
+  # 전송량을 늘릴 수 있으므로, 그때 Collector 에서 tail 샘플링하거나 인입 경계에서 trace 를 새로 시작하는 방안을 검토한다.
+  tracing:
+    sampling:
+      probability: 0.1
+    export:
+      otlp:
+        enabled: false          # 수집기가 생기면 true + management.opentelemetry.tracing.export.otlp.endpoint
+  logging:
+    export:
+      otlp:
+        enabled: false          # 로그 OTLP 전송 끔(로그는 stdout → 수집기)
+  otlp:
+    metrics:
+      export:
+        enabled: false          # 메트릭 OTLP 전송 끔(기본값이 켜짐이라 수집기 없으면 연결 오류 로그가 난다)

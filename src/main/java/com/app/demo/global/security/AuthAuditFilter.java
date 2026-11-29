@@ -11,6 +11,7 @@ import java.util.Objects;
 import java.util.StringJoiner;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.MDC;
 import org.slf4j.spi.LoggingEventBuilder;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -20,7 +21,9 @@ import org.springframework.web.util.UrlPathHelper;
 
 /**
  * 인증 감사 로그: 인증 관련 요청 1건당 결과를 {@code AUTH_AUDIT} 로거에 한 줄로 남긴다.
- * <pre>event=LOGIN result=MFA_REQUIRED status=200 user=mfa**ll ip=10.0.0.1 device=3fa2b1c9 integrity=UNVERIFIED</pre>
+ * <pre>event=LOGIN result=MFA_REQUIRED status=200 user=mfa**ll att=5c1e0a9b7d22 ip=10.0.0.1 device=3fa2b1c9 integrity=UNVERIFIED</pre>
+ * att(로그인 시도 ID)는 login → otp/send → otp/verify 를 하나로 묶는다({@link AuthAuditContext#loginAttempt}). 요청 단위 추적은
+ * 로그 패턴의 traceId 로 한다.
  * 시각은 로그 패턴이 붙인다. 비밀번호·OTP·토큰·연락처·기기 비밀키는 절대 남기지 않는다.
  * 같은 값을 SLF4J key-value(audit.event, audit.result …)로도 실어, 운영 JSON 로그(ECS)에서 각각 검색 가능한 필드가 된다.
  * ECS 표준 필드(event·user 객체)와 이름이 겹치지 않도록 audit. 접두사를 붙인다.
@@ -54,6 +57,7 @@ public class AuthAuditFilter extends OncePerRequestFilter {
 			chain.doFilter(request, response);
 		} finally {
 			write(auditFields(request, response.getStatus()));
+			MDC.remove(AuthAuditContext.ATTEMPT_MDC_KEY); // 스레드 재사용 시 다음 요청으로 새지 않게
 		}
 	}
 
@@ -64,6 +68,7 @@ public class AuthAuditFilter extends OncePerRequestFilter {
 		fields.put("result", resultCode(request, status));
 		fields.put("status", status);
 		fields.put("user", attribute(request, AuthAuditContext.USER));
+		fields.put("att", attribute(request, AuthAuditContext.ATTEMPT));
 		fields.put("ip", request.getRemoteAddr());
 		fields.put("device", attribute(request, AuthAuditContext.DEVICE));
 		fields.put("integrity", attribute(request, AuthAuditContext.INTEGRITY));

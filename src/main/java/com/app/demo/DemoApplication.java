@@ -3,6 +3,7 @@ package com.app.demo;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
+import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
 
 /**
  * 진입점. DDD 패키지 구조 (맥락별로 같은 4개 층을 둔다):
@@ -23,8 +24,11 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
  *   config/          설정 프로퍼티·보안 설정 (필요한 맥락만)
  * </pre>
  * 의존 방향: api → application → domain ← infrastructure
+ *
+ * <p>인증은 JWT 필터(Access-Token + Redis 세션)만 쓰고 폼·Basic 로그인이 없으므로, Boot 가 기본으로 만드는 메모리 사용자(user + 무작위
+ * 비밀번호, 기동 로그에 비밀번호 출력)를 만들지 않도록 UserDetailsServiceAutoConfiguration 을 끈다.
  */
-@SpringBootApplication
+@SpringBootApplication(exclude = UserDetailsServiceAutoConfiguration.class)
 @ConfigurationPropertiesScan
 public class DemoApplication {
 

@@ -22,6 +22,7 @@ repositories {
 
 dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-actuator'   // 헬스체크(/actuator/health)만 노출
+	implementation 'org.springframework.boot:spring-boot-starter-opentelemetry'   // 요청별 traceId·spanId(로그 상관). 수집기 연결은 application.yaml 참고
 	implementation 'org.springframework.boot:spring-boot-starter-security'
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
