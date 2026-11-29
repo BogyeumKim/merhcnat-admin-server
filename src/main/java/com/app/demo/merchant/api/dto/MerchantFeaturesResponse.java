@@ -1,6 +1,5 @@
 package com.app.demo.merchant.api.dto;
 
-import com.app.demo.global.config.SupportProperties;
 import com.app.demo.merchant.application.MerchantView;
 import com.app.demo.merchant.domain.Merchant;
 import lombok.AccessLevel;
@@ -27,10 +26,7 @@ public class MerchantFeaturesResponse {
 
 	private final FeaturesResponse features;
 
-	/** 고객 지원 안내(카카오톡 상담 주소) */
-	private final SupportResponse support;
-
-	public static MerchantFeaturesResponse from(MerchantView view, SupportProperties support) {
+	public static MerchantFeaturesResponse from(MerchantView view) {
 		Merchant merchant = view.merchant();
 		return MerchantFeaturesResponse.with()
 				.merchantId(merchant.merchantId())
@@ -38,7 +34,6 @@ public class MerchantFeaturesResponse {
 				.status(view.status().getKey())
 				.paymentType(merchant.paymentType())
 				.features(FeaturesResponse.from(view.features()))
-				.support(SupportResponse.from(support))
 				.create();
 	}
 }

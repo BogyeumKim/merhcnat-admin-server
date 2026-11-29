@@ -43,16 +43,6 @@ public class MerchantService {
 		return view(merchant);
 	}
 
-	/**
-	 * 가맹점 상세(모든 업무 역할). 범위 안의 가맹점만 보인다 — MID 계정은 자기 가맹점만, 그룹·대리점은 범위 안 가맹점.
-	 * 범위 밖·없는 가맹점은 400 MERCHANT_NOT_FOUND(구분하지 않음).
-	 */
-	public MerchantView detail(String userId, String merchantId) {
-		MerchantScope scope = scopes.scopeOf(userId).orElseThrow(MerchantService::notFound);
-		Merchant merchant = merchants.findInScope(scope, merchantId).orElseThrow(MerchantService::notFound);
-		return view(merchant);
-	}
-
 	/** 그룹·대리점 계정: 범위 안 가맹점 합계. 범위가 없으면 모두 0 */
 	public MerchantSummary summary(String userId) {
 		FeatureRules rules = featureProps.toRules();

@@ -7,8 +7,6 @@ server:
 
 app:
   time-zone: Asia/Seoul   # 서버 시각(Clock)의 시간대. DB 접속 URL 의 serverTimezone 도 이 값을 쓴다
-  support:
-    kakao-channel-url: https://pf.kakao.com/_xlxbxdkxj/chat   # 카카오톡 채널 상담(공개 주소, 기존 MMS 앱과 같은 채널). https://pf.kakao.com/ 이 아니면 기동 실패
 
 spring:
   application:
