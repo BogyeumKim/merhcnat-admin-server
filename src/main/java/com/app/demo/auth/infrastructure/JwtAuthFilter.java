@@ -13,11 +13,11 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -53,10 +53,15 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 			sessions.verify(user).ifPresentOrElse(
 					reason -> SecurityErrorHandler.reject(request, reason),
 					() -> SecurityContextHolder.getContext()
-							.setAuthentication(new UsernamePasswordAuthenticationToken(user, null, List.of())));
+							.setAuthentication(authenticated(user)));
 		} catch (DataAccessException e) {
 			log.error("[SESSION_STORE_UNAVAILABLE] {} - {}", LogSafe.target(request), e.getClass().getSimpleName());
 			SecurityErrorHandler.reject(request, CommonErrorCode.SESSION_STORE_UNAVAILABLE);
 		}
+	}
+
+	/** 인증 객체: principal = AuthUser, 권한 = 업무 역할(ROLE_*, 없으면 빈 목록 → 업무 API 403) */
+	private static UsernamePasswordAuthenticationToken authenticated(AuthUser user) {
+		return new UsernamePasswordAuthenticationToken(user, null, AuthorityUtils.createAuthorityList(user.authorities()));
 	}
 }

@@ -5,6 +5,7 @@ import com.app.demo.auth.domain.AccessToken;
 import com.app.demo.auth.domain.MfaClaims;
 import com.app.demo.auth.domain.TokenProvider;
 import com.app.demo.global.security.AuthUser;
+import com.app.demo.global.security.UserRole;
 import com.app.demo.user.domain.DeviceInfo;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtBuilder;
@@ -91,11 +92,13 @@ class JwtTokenProvider implements TokenProvider {
 				return null;
 			}
 			String deviceIdHash = c.get("dvh", String.class);
+			Integer userType = c.get("userType", Integer.class);
 			return AuthUser.with()
 					.userId(subject)
 					.deviceIdHash(deviceIdHash)
 					.jti(jti)
 					.expiresAt(exp.toInstant())
+					.role(UserRole.fromCode(userType).orElse(null))
 					.create();
 		});
 	}

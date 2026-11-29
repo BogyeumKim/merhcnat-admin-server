@@ -34,6 +34,16 @@ class ErrorCodeStatusSchemeTest {
 	}
 
 	@Test
+	@DisplayName("403 은 업데이트 필요(UPDATE_REQUIRED)와 역할 권한 없음(FORBIDDEN) 둘뿐이고 앱은 code 로 구분한다")
+	void forbiddenCodes() {
+		Stream<ErrorCode> all = Stream.of(AuthErrorCode.values(), UserErrorCode.values(), AppStatusErrorCode.values(),
+				CommonErrorCode.values()).flatMap(Arrays::stream);
+
+		assertThat(all.filter(code -> code.getStatus() == HttpStatus.FORBIDDEN).map(ErrorCode::getCode))
+				.containsExactlyInAnyOrder("UPDATE_REQUIRED", "FORBIDDEN");
+	}
+
+	@Test
 	@DisplayName("426 같은 특수 status 는 쓰지 않는다")
 	void noSpecialStatuses() {
 		Stream<ErrorCode> all = Stream.of(AuthErrorCode.values(), UserErrorCode.values(), AppStatusErrorCode.values(),
