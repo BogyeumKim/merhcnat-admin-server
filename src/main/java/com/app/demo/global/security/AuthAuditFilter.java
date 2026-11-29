@@ -5,10 +5,13 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.StringJoiner;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.spi.LoggingEventBuilder;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
@@ -19,6 +22,8 @@ import org.springframework.web.util.UrlPathHelper;
  * 인증 감사 로그: 인증 관련 요청 1건당 결과를 {@code AUTH_AUDIT} 로거에 한 줄로 남긴다.
  * <pre>event=LOGIN result=MFA_REQUIRED status=200 user=mfa**ll ip=10.0.0.1 device=3fa2b1c9 integrity=UNVERIFIED</pre>
  * 시각은 로그 패턴이 붙인다. 비밀번호·OTP·토큰·연락처·기기 비밀키는 절대 남기지 않는다.
+ * 같은 값을 SLF4J key-value(audit.event, audit.result …)로도 실어, 운영 JSON 로그(ECS)에서 각각 검색 가능한 필드가 된다.
+ * ECS 표준 필드(event·user 객체)와 이름이 겹치지 않도록 audit. 접두사를 붙인다.
  * Spring Security 필터보다 바깥에서 동작해 401(토큰 없음)까지 기록한다. IP 는 Tomcat RemoteIpValve 가
  * 신뢰하는 프록시(server.tomcat.remoteip.internal-proxies)가 보낸 X-Forwarded-For 만 반영한 값이다.
  * 이벤트는 디코드된 애플리케이션 내부 경로로 찾아 {@code /%61pi/...} 같은 인코딩 경로로 기록을 피할 수 없다.
@@ -48,12 +53,32 @@ public class AuthAuditFilter extends OncePerRequestFilter {
 		try {
 			chain.doFilter(request, response);
 		} finally {
-			int status = response.getStatus();
-			log.info("event={} result={} status={} user={} ip={} device={} integrity={}", event(request),
-					resultCode(request, status), status, attribute(request, AuthAuditContext.USER),
-					request.getRemoteAddr(), attribute(request, AuthAuditContext.DEVICE),
-					attribute(request, AuthAuditContext.INTEGRITY));
+			write(auditFields(request, response.getStatus()));
 		}
+	}
+
+	/** 감사 한 줄의 필드(순서 유지). 평문 메시지와 JSON 필드가 같은 값을 쓴다 */
+	private static Map<String, Object> auditFields(HttpServletRequest request, int status) {
+		Map<String, Object> fields = new LinkedHashMap<>();
+		fields.put("event", Objects.toString(event(request), "-"));
+		fields.put("result", resultCode(request, status));
+		fields.put("status", status);
+		fields.put("user", attribute(request, AuthAuditContext.USER));
+		fields.put("ip", request.getRemoteAddr());
+		fields.put("device", attribute(request, AuthAuditContext.DEVICE));
+		fields.put("integrity", attribute(request, AuthAuditContext.INTEGRITY));
+		return fields;
+	}
+
+	/** 평문 메시지(event=LOGIN result=... ) + 같은 값의 key-value 필드로 한 줄을 남긴다 */
+	private static void write(Map<String, Object> fields) {
+		LoggingEventBuilder line = log.atInfo();
+		StringJoiner message = new StringJoiner(" ");
+		for (Map.Entry<String, Object> field : fields.entrySet()) {
+			line = line.addKeyValue("audit." + field.getKey(), field.getValue());
+			message.add(field.getKey() + "=" + field.getValue());
+		}
+		line.log(message.toString());
 	}
 
 	private static @Nullable String event(HttpServletRequest request) {

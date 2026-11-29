@@ -4,13 +4,6 @@ server:
   # 신뢰 프록시 기본값은 사설 대역(10/8, 172.16/12, 192.168/16, 127/8 등). 운영 LB 대역이 다르면 운영 프로필에서
   # server.tomcat.remoteip.internal-proxies 를 정규식으로 지정한다.
   forward-headers-strategy: native
-  error:                                # 오류 응답에 내부 정보를 넣지 않는다(실제 응답은 EnvelopeErrorController 가 공통 봉투로 쓴다)
-    include-stacktrace: never
-    include-message: never
-    include-exception: false
-    include-binding-errors: never
-    whitelabel:
-      enabled: false
 
 app:
   time-zone: Asia/Seoul   # 서버 시각(Clock)의 시간대. DB 접속 URL 의 serverTimezone 도 이 값을 쓴다
@@ -18,6 +11,14 @@ app:
 spring:
   application:
     name: demo
+  web:
+    error:                # 오류 응답에 내부 정보를 넣지 않는다(실제 응답은 EnvelopeErrorController 가 공통 봉투로 쓴다)
+      include-stacktrace: never     # Boot 4 에서 server.error.* → spring.web.error.* 로 이름이 바뀌었다(옛 이름은 무시됨)
+      include-message: never
+      include-exception: false
+      include-binding-errors: never
+      whitelabel:
+        enabled: false
   # 기본 프로필은 두지 않는다. 로컬은 bootRun(build.gradle)·IDE 실행 설정에서 local 을 켜고,
   # application-local.yaml(git 제외, DB 비밀번호·개발용 비밀 값)은 배포 jar 에 넣지 않는다
   # 접속 정보는 Spring 표준 환경 변수로 받는다: SPRING_DATASOURCE_URL·SPRING_DATASOURCE_USERNAME·SPRING_DATASOURCE_PASSWORD
@@ -36,8 +37,9 @@ spring:
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true                      # user_id <-> userId
-    # SQL 로그는 SLF4J 로 보내고 매퍼 패키지는 INFO 로 막는다(결과 행에 비밀번호·연락처 원문이 찍히지 않게).
-    # 디버깅이 꼭 필요할 때만 로컬에서 아래 logging.level 을 잠시 DEBUG 로 낮추고, 로그는 공유하지 않는다.
+    # SQL 로그는 SLF4J 로 보내고 매퍼 패키지는 운영에서 INFO 로 막는다.
+    # 매퍼 로그 레벨: DEBUG = SQL + 바인딩 파라미터(비밀번호 해시·OTP 해시·연락처가 찍힌다), TRACE = 결과 행까지.
+    # 디버깅이 꼭 필요할 때만 로컬(application-local.yaml)에서 잠시 낮추고, 그 로그는 공유하지 않는다.
     log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
   global-config:
     db-config:
@@ -73,9 +75,25 @@ otp:
 app-status:
   maintenance-path-prefix: /api/   # 점검(503) 적용 경로. /api/ = 로그인 전후 전체, /api/auth/ 로 바꾸면 로그인 단계만
 
-# 요청·응답 로그. 비밀번호와 토큰류(Access·챌린지·기기 비밀키·푸시 토큰·무결성 토큰·nonce)는 값을 가려 남긴다(키 이름은 남긴다).
-# OTP 는 짧게 만료되는 일회용 값이라 요청 로그에는 남긴다(사용자 결정). 그 밖의 애플리케이션 로그·감사 로그에는 남기지 않는다.
+# 요청·응답 로그(Logbook). 요청·응답을 한 줄 쌍으로 남긴다.
+# - 기본(운영 포함): 2xx 는 메서드·경로·status·소요 시간 등 메타데이터만, 4xx/5xx 는 본문까지 남긴다(장애 분석용).
+#   성공 응답 본문(사용자 정보·공지 등)을 운영 로그에 쌓지 않기 위함이다. 200 의 step 결과는 AUTH_AUDIT 가 남긴다.
+# - 로컬은 application-local.yaml 에서 strategy: default 로 모든 본문을 남긴다.
+# - 비밀번호와 토큰류(Access·챌린지·기기 비밀키·푸시 토큰·무결성 토큰·nonce·기기 ID)는 값을 가려 남긴다(키 이름은 남긴다).
+#   OTP 는 짧게 만료되는 일회용 값이라 요청 로그에는 남긴다(사용자 결정). 그 밖의 애플리케이션 로그·감사 로그에는 남기지 않는다.
 logbook:
+  # Spring Security 가 막은 요청(401·403)만 따로 남기는 secureLogbookFilter 는 끈다. 켜 두면 컨트롤러가 낸 401·403
+  # (INVALID_CREDENTIALS·OTP_INVALID 등)이 두 필터에서 두 번씩 기록된다. 보안 필터 단계 거부는 SecurityErrorHandler·
+  # AppAccessFilter 의 WARN 한 줄과 AUTH_AUDIT 로 남는다.
+  secure-filter:
+    enabled: false
+  strategy: body-only-if-status-at-least
+  minimum-status: 400
+  predicate:
+    exclude:
+      - path: /actuator/**   # LB·k8s 헬스체크가 몇 초마다 기록되지 않게
+  write:
+    max-body-size: 4096      # 본문은 4096자까지만 기록(가린 뒤 자른다). 버퍼링은 그대로 하므로 본문 크기 상한(64KB)은 별도로 막는다
   format:
     style: json
   obfuscate:

@@ -1,0 +1,12 @@
+# 운영 프로필(--spring.profiles.active=prod). 비밀 값·접속 정보는 넣지 않는다(Spring 표준 환경 변수로 받는다, application.yaml 참고).
+
+logging:
+  structured:
+    format:
+      # 콘솔(stdout)을 한 줄 JSON 으로 쓴다. 수집기(Fluent Bit·Vector·CloudWatch 등)가 stdout 을 가져가는 컨테이너 운영 관례에 맞춘다.
+      # ECS(Elastic Common Schema)를 고른 이유: 필드 이름(@timestamp, log.level, log.logger, message, service.name)이 표준으로 정해져
+      # ELK/OpenSearch 는 그대로, Loki·CloudWatch 도 JSON 필드로 바로 검색할 수 있다. MDC 와 SLF4J key-value(AUTH_AUDIT 필드)도 JSON 필드로 들어간다.
+      console: ecs
+    ecs:
+      service:
+        environment: prod   # service.name 은 spring.application.name(demo)이 기본으로 들어간다

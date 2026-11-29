@@ -19,7 +19,8 @@ import tools.jackson.databind.json.JsonMapper;
 class UnparsedBodyFilter implements BodyFilter {
 
 	static final String NON_JSON = "<non-json body omitted>";
-	static final String INVALID_JSON = "<invalid json body omitted>";
+	/** JSON 문자열 리터럴로 둔다: 뒤이어 도는 Logbook JSON 필드 필터·압축이 파싱 경고를 남기지 않게 */
+	static final String INVALID_JSON = "\"<invalid json body omitted>\"";
 
 	private final JsonMapper jsonMapper;
 

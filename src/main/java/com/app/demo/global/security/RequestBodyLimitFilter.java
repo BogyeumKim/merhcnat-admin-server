@@ -28,7 +28,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
  *       GlobalExceptionHandler 가 413 으로 바꾼다.</li>
  * </ul>
  * 모든 필터(Logbook 본문 로그·감사·보안)보다 먼저 실행해 큰 본문이 버퍼링·인증 처리까지 가지 않게 한다.
- * (Logbook 의 secureLogbookFilter 는 {@code HIGHEST_PRECEDENCE + 1}, logbookFilter 는 {@code LOWEST_PRECEDENCE})
+ * (Logbook 의 logbookFilter 는 {@code LOWEST_PRECEDENCE}. secureLogbookFilter 는 설정으로 끈다 — application.yaml 의 logbook.secure-filter)
  */
 @Slf4j
 @Component

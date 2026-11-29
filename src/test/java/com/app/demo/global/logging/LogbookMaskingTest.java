@@ -1,10 +1,17 @@
 package com.app.demo.global.logging;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
+import com.app.demo.auth.application.DeviceIntegrityService;
+import com.app.demo.auth.application.IntegrityNonce;
 import com.app.demo.auth.application.LoginService;
 import com.app.demo.auth.application.PasswordService;
+import com.app.demo.auth.exception.AuthErrorCode;
+import com.app.demo.global.exception.BusinessException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -18,9 +25,12 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.ActiveProfiles;
 
-/** Logbook 요청 로그는 비밀번호·기기 비밀키·토큰 값을 가리고 키 이름만 남긴다. */
+/**
+ * Logbook 운영 정책: 2xx 는 본문 없이 메타데이터만, 4xx/5xx 는 본문까지 남기되 비밀번호·기기 비밀키·토큰 값은 가리고 키 이름만 남긴다.
+ * (로컬 프로필은 모든 본문을 남기므로 운영 기본값 strategy 를 여기서 다시 지정한다)
+ */
 @ActiveProfiles("local") // DB·Redis 접속 정보와 테스트용 비밀 값은 application-local.yaml 에 있다
-@SpringBootTest
+@SpringBootTest(properties = "logbook.strategy=body-only-if-status-at-least")
 @AutoConfigureMockMvc
 @ExtendWith(OutputCaptureExtension.class)
 class LogbookMaskingTest {
@@ -40,9 +50,14 @@ class LogbookMaskingTest {
 	@MockitoBean
 	PasswordService passwordService;
 
+	@MockitoBean
+	DeviceIntegrityService integrityService;
+
 	@Test
-	@DisplayName("요청 본문의 password·deviceSecret·무결성 token·nonce 는 로그에 원문 대신 **** 로 남는다")
+	@DisplayName("실패(4xx) 요청은 본문을 남기되 password·deviceSecret·무결성 token·nonce 는 원문 대신 **** 로 남는다")
 	void masksSensitiveBodyFields(CapturedOutput output) throws Exception {
+		given(loginService.login(any())).willThrow(new BusinessException(AuthErrorCode.INVALID_CREDENTIALS));
+
 		mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(LOGIN_BODY));
 
 		String logs = output.getAll();
@@ -71,5 +86,18 @@ class LogbookMaskingTest {
 		mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_FORM_URLENCODED).content("password=Form1234!"));
 
 		assertThat(output.getAll()).doesNotContain("Text1234!").doesNotContain("Form1234!");
+	}
+
+	@Test
+	@DisplayName("성공(2xx) 요청은 메서드·경로·status 만 남기고 요청·응답 본문은 남기지 않는다")
+	void successBodyIsNotLogged(CapturedOutput output) throws Exception {
+		given(integrityService.issueNonce(anyString())).willReturn(IntegrityNonce.of("nonce-for-2xx", 300));
+
+		mvc.perform(post("/api/auth/integrity/nonce").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"deviceId\":\"device-for-2xx\"}"));
+
+		String logs = output.getAll();
+		assertThat(logs).contains("/api/auth/integrity/nonce");
+		assertThat(logs).doesNotContain("expiresInSeconds").doesNotContain("deviceId");
 	}
 }

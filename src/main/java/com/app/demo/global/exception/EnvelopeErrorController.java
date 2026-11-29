@@ -24,7 +24,7 @@ public class EnvelopeErrorController implements ErrorController {
 
 	private final ErrorResponseWriter writer;
 
-	@RequestMapping("${server.error.path:/error}")
+	@RequestMapping("${spring.web.error.path:/error}")
 	public void error(HttpServletRequest request, HttpServletResponse response) throws IOException {
 		Object status = request.getAttribute(RequestDispatcher.ERROR_STATUS_CODE);
 		CommonErrorCode errorCode = CommonErrorCode.fromStatus(status instanceof Integer code ? code : 404);
