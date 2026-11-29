@@ -8,6 +8,9 @@ public interface UserRepository {
 
 	Optional<User> findById(String userId);
 
+	/** 데이터 범위 값(사용자 종류 + 범위 ID). 요청마다 읽어 변경이 바로 반영된다 */
+	Optional<UserScopeIds> findScopeIds(String userId);
+
 	/**
 	 * 비밀 값(비밀번호·OTP) 비교 1회를 원자적으로 예약한다: 오류 횟수가 max 미만일 때만 +1 한다.
 	 * 동시 요청이 몰려도 예약에 성공한 요청만 비교하므로 비교 횟수는 max 를 넘지 않는다.

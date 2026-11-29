@@ -50,6 +50,7 @@ logging:
     org.zalando.logbook: TRACE   # 요청·응답 한 쌍을 남긴다(Logbook 은 TRACE 로 쓴다)
     com.app.demo.user.infrastructure.persistence: INFO
     com.app.demo.notice.infrastructure.persistence: INFO
+    com.app.demo.merchant.infrastructure.persistence: INFO
 
 # 비밀 값(jwt.secret, jwt.challenge-secret, otp.hash-secret, otp.dev-fixed-code)은 application-local.yaml(git 제외)에 둔다.
 jwt:
@@ -71,6 +72,13 @@ otp:
   ttl-seconds: 180             # OTP 코드 유효시간
   resend-hint-seconds: 60     # 앱 "N초 후 다시 받기" 타이머 힌트(resendAfterSeconds). 서버는 이 값으로 막지 않는다
   max-sends-per-challenge: 5   # 로그인(챌린지) 1회당 최대 발송 횟수(수단 합산). 넘으면 처음부터 다시 로그인
+
+merchant:
+  features:                    # 결제 요청 기능이 있는 결제 유형(merchant.payment_type: 1 단말기, 2 키오스크, 3 키인결제, 4 온라인인증결제, 6 간편결제)
+    sms-payment-types: [3]     #   SMS 결제 요청. 추후 [3, 4, 6] 으로 넓힐 예정(설정만 바꾸면 된다)
+    kakao-payment-types: [4]   #   카카오톡 결제 요청(플래그는 sms_flg 를 같이 쓴다). 추후 [3, 4, 6]
+    # 단말기(1)·키오스크(2)는 여기에 넣어도 결제 요청 기능이 열리지 않는다(코드에서 항상 뺀다).
+    # 키인 요청 = 단말기·키오스크를 뺀 모든 유형(keyin_flg), 현금영수증 = 간편결제(6)만(자동 발행) — 코드 규칙
 
 app-status:
   maintenance-path-prefix: /api/   # 점검(503) 적용 경로. /api/ = 로그인 전후 전체, /api/auth/ 로 바꾸면 로그인 단계만

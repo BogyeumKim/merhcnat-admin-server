@@ -5,6 +5,7 @@ import com.app.demo.user.domain.PasswordHash;
 import com.app.demo.user.domain.UseType;
 import com.app.demo.user.domain.User;
 import com.app.demo.user.domain.UserRepository;
+import com.app.demo.user.domain.UserScopeIds;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import java.time.LocalDateTime;
@@ -45,6 +46,17 @@ class UserRepositoryImpl implements UserRepository {
 				.tempPassword(tempPassword)
 				.create();
 		return Optional.of(user);
+	}
+
+	@Override
+	public Optional<UserScopeIds> findScopeIds(String userId) {
+		UserEntity e = mapper.selectOne(Wrappers.lambdaQuery(UserEntity.class)
+				.select(UserEntity::getUserType, UserEntity::getMid, UserEntity::getGid, UserEntity::getVid, UserEntity::getCono)
+				.eq(UserEntity::getUserId, userId));
+		if (e == null) {
+			return Optional.empty();
+		}
+		return Optional.of(new UserScopeIds(e.getUserType(), e.getMid(), e.getGid(), e.getVid(), e.getCono()));
 	}
 
 	@Override

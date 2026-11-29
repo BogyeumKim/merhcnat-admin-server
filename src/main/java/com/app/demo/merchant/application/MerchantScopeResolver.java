@@ -1,0 +1,44 @@
+package com.app.demo.merchant.application;
+
+import com.app.demo.global.security.UserRole;
+import com.app.demo.merchant.domain.MerchantScope;
+import com.app.demo.user.application.UserScopeService;
+import com.app.demo.user.domain.UserScopeIds;
+import java.util.Optional;
+import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
+import org.springframework.stereotype.Component;
+
+/**
+ * 로그인 사용자의 가맹점 범위를 만든다. 사용자 종류와 범위 ID 는 요청마다 user 테이블에서 읽는다(토큰에 싣지 않아 변경이 바로 반영).
+ * 역할이 없거나(사용 중지·미정의) 그 역할의 범위 ID 가 비어 있으면 범위가 없고, 조회 결과는 항상 비어 있다(기존 MMS 의 AND 1=2).
+ */
+@Component
+@RequiredArgsConstructor
+class MerchantScopeResolver {
+
+	private final UserScopeService userScopes;
+
+	Optional<MerchantScope> scopeOf(String userId) {
+		return userScopes.scopeIdsOf(userId).flatMap(MerchantScopeResolver::toScope);
+	}
+
+	private static Optional<MerchantScope> toScope(UserScopeIds ids) {
+		return UserRole.fromCode(ids.userType())
+				.flatMap(role -> nonBlank(scopeIdFor(role, ids)).map(id -> new MerchantScope(role, id)));
+	}
+
+	/** 역할마다 쓰는 범위 ID 컬럼(VGRP 는 vid 에 group_vid.group_id 가 들어 있다) */
+	private static @Nullable String scopeIdFor(UserRole role, UserScopeIds ids) {
+		return switch (role) {
+			case CO_NO -> ids.cono();
+			case MID -> ids.mid();
+			case GID -> ids.gid();
+			case L3_VID, L2_VID, L1_VID, VGRP -> ids.vid();
+		};
+	}
+
+	private static Optional<String> nonBlank(@Nullable String value) {
+		return value == null || value.isBlank() ? Optional.empty() : Optional.of(value.trim());
+	}
+}

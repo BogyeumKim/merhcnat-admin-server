@@ -31,4 +31,12 @@ public class UserEntity {
 	private String oldPassword3;
 	private Integer useType;
 	private Integer tmpPassword;
+	/** 범위 ID: 가맹점(MID) 계정의 merchant_id */
+	private String mid;
+	/** 범위 ID: 그룹(GID) 계정의 gid */
+	private String gid;
+	/** 범위 ID: 대리점 계정의 vid(L3·L2·L1 은 사용자 종류에 따라 l3/l2/l1_vid, VGRP 는 group_vid.group_id) */
+	private String vid;
+	/** 범위 ID: 사업자(CO_NO) 계정의 사업자번호 */
+	private String cono;
 }
