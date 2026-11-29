@@ -1,5 +1,6 @@
 package com.app.demo.merchant.api.dto;
 
+import com.app.demo.global.config.SupportProperties;
 import com.app.demo.merchant.domain.MerchantSummary;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -22,11 +23,15 @@ public class MerchantSummaryResponse {
 
 	private final FeatureCountsResponse features;
 
-	public static MerchantSummaryResponse from(MerchantSummary summary) {
+	/** 고객 지원 안내(카카오톡 상담 주소) */
+	private final SupportResponse support;
+
+	public static MerchantSummaryResponse from(MerchantSummary summary, SupportProperties support) {
 		return MerchantSummaryResponse.with()
 				.totalCount(summary.totalCount())
 				.activeCount(summary.activeCount())
 				.features(FeatureCountsResponse.from(summary.features()))
+				.support(SupportResponse.from(support))
 				.create();
 	}
 }

@@ -1,5 +1,6 @@
 package com.app.demo.merchant.api;
 
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -62,6 +63,7 @@ class MerchantApiTest {
 		insertMerchant("ZA00000001", 3, 0, 1, 0);  // 키인결제: SMS available, 키인 unavailable
 		insertMerchant("ZA00000002", 1, 0, 0, 0);  // 단말기: 요청 기능 notApplicable
 		insertMerchant("ZA00000003", 6, 0, 0, 1);  // 간편결제, 정지
+		jdbc.update("INSERT INTO merchant (merchant_id, merchant_name, l1_vid, use_flg, payment_type) VALUES ('ZA00000009', '범위밖', 'ZAL1X', 0, 3)");
 		insertUser(MID_USER, UserRole.MID, "ZA00000001", null);
 		insertUser(L1_USER, UserRole.L1_VID, null, L1);
 		insertUser(NO_SCOPE_USER, UserRole.L1_VID, null, null);
@@ -90,6 +92,7 @@ class MerchantApiTest {
 				.andExpect(jsonPath("$.features.keyinRequest").value("unavailable"))
 				.andExpect(jsonPath("$.features.cashReceipt").value("notApplicable"))
 				.andExpect(jsonPath("$.features.cancelRequest").value("available"))
+				.andExpect(jsonPath("$.support.kakaoChannelUrl").value(startsWith("https://pf.kakao.com/")))
 				.andExpect(jsonPath("$.companyNumber").doesNotExist());
 	}
 
@@ -119,7 +122,8 @@ class MerchantApiTest {
 				.andExpect(jsonPath("$.features.cashReceipt.notApplicable").value(2))
 				.andExpect(jsonPath("$.features.cancelRequest.available").value(1))
 				.andExpect(jsonPath("$.features.cancelRequest.suspended").value(1))
-				.andExpect(jsonPath("$.features.cancelRequest.notApplicable").value(1));
+				.andExpect(jsonPath("$.features.cancelRequest.notApplicable").value(1))
+				.andExpect(jsonPath("$.support.kakaoChannelUrl").value(startsWith("https://pf.kakao.com/")));
 
 		mvc.perform(auth(get("/api/merchants").param("feature", "smsRequest").param("featureState", "available"), L1_USER, UserRole.L1_VID))
 				.andExpect(status().isOk())
@@ -141,6 +145,42 @@ class MerchantApiTest {
 				.andExpect(jsonPath("$.totalCount").value(1))
 				.andExpect(jsonPath("$.items[0].merchantId").value("ZA00000003"))
 				.andExpect(jsonPath("$.items[0].features.cashReceipt").value("suspended"));
+	}
+
+	@Test
+	@DisplayName("가맹점 상세: MID 는 자기 것만, 그룹은 범위 안만(밖·없음은 400 MERCHANT_NOT_FOUND), 형식 오류는 400 BAD_REQUEST")
+	void detail() throws Exception {
+		mvc.perform(auth(get("/api/merchants/ZA00000001"), MID_USER, UserRole.MID))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.merchantId").value("ZA00000001"))
+				.andExpect(jsonPath("$.merchantName").value("테스트ZA00000001"))
+				.andExpect(jsonPath("$.status").value("active"))
+				.andExpect(jsonPath("$.paymentType").value(3))
+				.andExpect(jsonPath("$.features.smsRequest").value("available"))
+				.andExpect(jsonPath("$.features.cancelRequest").value("available"))
+				.andExpect(jsonPath("$.settlement").doesNotExist())
+				.andExpect(jsonPath("$.companyNumber").doesNotExist())
+				.andExpect(jsonPath("$.l1Vid").doesNotExist());
+		// MID 계정이 범위 안(같은 L1)의 다른 가맹점을 열면 없는 것과 같다
+		mvc.perform(auth(get("/api/merchants/ZA00000002"), MID_USER, UserRole.MID))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("MERCHANT_NOT_FOUND"));
+
+		mvc.perform(auth(get("/api/merchants/ZA00000003"), L1_USER, UserRole.L1_VID))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("suspended"))
+				.andExpect(jsonPath("$.features.cashReceipt").value("suspended"));
+		for (String other : new String[] {"ZA00000009", "ZA99999999"}) {
+			mvc.perform(auth(get("/api/merchants/" + other), L1_USER, UserRole.L1_VID))
+					.andExpect(status().isBadRequest())
+					.andExpect(jsonPath("$.code").value("MERCHANT_NOT_FOUND"));
+		}
+
+		for (String malformed : new String[] {"ZA000000011", "ZA0000%21", "ZA0000 01"}) {
+			mvc.perform(auth(get("/api/merchants/{id}", malformed), L1_USER, UserRole.L1_VID))
+					.andExpect(status().isBadRequest())
+					.andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+		}
 	}
 
 	@Test
