@@ -24,6 +24,9 @@ import org.springframework.stereotype.Service;
  * 기기 무결성(루팅·탈옥·변조 앱) 검증.
  * 앱은 로그인 직전에 nonce 를 받아 플랫폼 무결성 토큰에 넣고, 로그인 요청 device.integrity 로 보낸다.
  * 결과는 감사 로그에 남기고, 차단 여부는 설정 모드(OFF / AUDIT / ENFORCE)로 정한다.
+ * <p>
+ * TODO: 실제 검증기(Play Integrity / App Attest)를 붙인 뒤 모드를 AUDIT(기록만) → ENFORCE(차단)로 바꾼다.
+ *       AUDIT 는 변조 앱·루팅/탈옥 기기를 기록만 하고 막지 못한다. 생체 서명 등을 실시간 악용하는 것을 막는 것은 ENFORCE 다.
  */
 @Service
 @RequiredArgsConstructor

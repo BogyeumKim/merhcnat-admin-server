@@ -63,6 +63,7 @@ auth:
   password-change-challenge-seconds: 300   # 비밀번호 변경 챌린지(임시·만료 비밀번호) 토큰 유효시간
   integrity:                   # 기기 무결성(루팅·탈옥) 검증. 실제 검증기(Play Integrity / App Attest)가 붙기 전에는 결과가 UNVERIFIED
     mode: AUDIT                #   OFF(검증 안 함) / AUDIT(감사 로그만) / ENFORCE(FAILED·MISSING 이면 400 DEVICE_INSECURE)
+                               #   TODO: 실제 검증기 연결 후 ENFORCE 로 전환(AUDIT 는 기록만, 변조 앱·루팅 기기의 생체 서명 악용을 실시간으로 막지 못함)
     nonce-ttl-seconds: 300     #   POST /api/auth/integrity/nonce 로 받은 일회용 nonce 유효시간
 
 otp:
