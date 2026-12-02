@@ -3,12 +3,10 @@ package com.app.demo.auth.domain;
 import com.app.demo.auth.exception.AuthErrorCode;
 import com.app.demo.global.exception.BusinessException;
 import java.math.BigInteger;
-import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.KeyFactory;
 import java.security.MessageDigest;
 import java.security.PublicKey;
-import java.security.Signature;
 import java.security.interfaces.ECPublicKey;
 import java.security.spec.ECParameterSpec;
 import java.security.spec.X509EncodedKeySpec;
@@ -20,7 +18,7 @@ import lombok.AllArgsConstructor;
 /**
  * 생체 로그인 공개키 값 객체. 기기 보안 영역(iOS Secure Enclave / Android Keystore)에서 생체 확인 후에만 쓸 수 있게 만든 EC P-256 키의 공개키다.
  * {@link #parse} 가 형식(X.509 SPKI, base64url)과 곡선(P-256)을 검증하므로(fail-fast) 만들어진 BiometricKey 는 항상 유효하다.
- * 서명은 SHA256withECDSA(DER) 로 확인한다.
+ * 서명(JWS ES256) 확인은 {@link BiometricSignatureVerifier} 가 이 키의 {@link #publicKey()} 로 한다.
  */
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class BiometricKey {
@@ -31,7 +29,8 @@ public class BiometricKey {
 
 	private static final int P256_FIELD_BITS = 256;
 
-	private final PublicKey publicKey;
+	/** P-256 공개키 */
+	private final ECPublicKey publicKey;
 
 	/** SPKI DER 바이트 */
 	private final byte[] encoded;
@@ -44,7 +43,7 @@ public class BiometricKey {
 			if (!(key instanceof ECPublicKey ec) || !isP256(ec.getParams())) {
 				throw new BusinessException(AuthErrorCode.BIOMETRIC_KEY_INVALID);
 			}
-			return new BiometricKey(key, key.getEncoded());
+			return new BiometricKey(ec, ec.getEncoded());
 		} catch (IllegalArgumentException | GeneralSecurityException _) {
 			throw new BusinessException(AuthErrorCode.BIOMETRIC_KEY_INVALID);
 		}
@@ -64,17 +63,9 @@ public class BiometricKey {
 		return Base64.getUrlEncoder().withoutPadding().encodeToString(encoded);
 	}
 
-	/** payload 에 대한 SHA256withECDSA(DER, base64url) 서명이 이 키로 만든 것인지. 형식이 깨진 서명도 false */
-	public boolean verifies(String payload, String signatureBase64Url) {
-		try {
-			byte[] signature = Base64.getUrlDecoder().decode(signatureBase64Url.strip());
-			Signature verifier = Signature.getInstance("SHA256withECDSA");
-			verifier.initVerify(publicKey);
-			verifier.update(payload.getBytes(StandardCharsets.UTF_8));
-			return verifier.verify(signature);
-		} catch (IllegalArgumentException | GeneralSecurityException _) {
-			return false;
-		}
+	/** 서명 검증에 쓸 P-256 공개키 */
+	public ECPublicKey publicKey() {
+		return publicKey;
 	}
 
 	private static boolean isP256(ECParameterSpec params) {

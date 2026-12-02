@@ -15,8 +15,6 @@ import org.junit.jupiter.api.Test;
 /** 생체 공개키: P-256 SPKI 만 받고, 서명은 SHA256withECDSA(DER) 로 확인한다 */
 class BiometricKeyTest {
 
-	private static final String PAYLOAD = "BIO1|LOGIN|challenge|device-hash|1764633600|app.demo.merchant";
-
 	private final KeyPair pair = BiometricTestKeys.p256();
 
 	@Test
@@ -29,16 +27,11 @@ class BiometricKeyTest {
 	}
 
 	@Test
-	@DisplayName("그 키로 만든 서명만 통과한다(다른 payload·다른 키·깨진 서명은 false)")
-	void verifiesSignature() {
+	@DisplayName("서명 검증에 쓸 공개키는 받은 SPKI 와 같은 P-256 키다")
+	void exposesPublicKey() {
 		BiometricKey key = BiometricKey.parse(BiometricTestKeys.publicKey(pair));
-		String signature = BiometricTestKeys.sign(pair, PAYLOAD);
 
-		assertThat(key.verifies(PAYLOAD, signature)).isTrue();
-		assertThat(key.verifies(PAYLOAD + "x", signature)).isFalse();
-		assertThat(key.verifies(PAYLOAD, BiometricTestKeys.sign(BiometricTestKeys.p256(), PAYLOAD))).isFalse();
-		assertThat(key.verifies(PAYLOAD, "not-base64!!")).isFalse();
-		assertThat(key.verifies(PAYLOAD, "AAAA")).isFalse();
+		assertThat(key.publicKey().getEncoded()).isEqualTo(pair.getPublic().getEncoded());
 	}
 
 	@Test

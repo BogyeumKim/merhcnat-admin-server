@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.app.demo.auth.domain.AccessToken;
+import com.app.demo.auth.domain.BiometricSigningClaims;
 import com.app.demo.auth.domain.BiometricTestKeys;
 import com.app.demo.auth.domain.Session;
 import com.app.demo.auth.domain.SessionStore;
@@ -97,9 +98,9 @@ class BiometricApiTest {
 		String enrollChallenge = mvc.perform(post("/api/users/me/biometric/challenge").header("Authorization", bearer))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 		String enrollBody = """
-				{"challengeId":"%s","publicKey":"%s","signature":"%s","deviceSecret":"%s","platform":"android"}"""
+				{"challengeId":"%s","publicKey":"%s","jws":"%s","deviceSecret":"%s","platform":"android"}"""
 				.formatted(JsonPath.read(enrollChallenge, "$.challengeId"), BiometricTestKeys.publicKey(pair),
-						BiometricTestKeys.sign(pair, JsonPath.read(enrollChallenge, "$.payload")), DEVICE_SECRET);
+						BiometricTestKeys.jws(pair, claims(enrollChallenge), clock.instant()), DEVICE_SECRET);
 		mvc.perform(post("/api/users/me/biometric").header("Authorization", bearer)
 						.contentType(MediaType.APPLICATION_JSON).content(enrollBody))
 				.andExpect(status().isOk())
@@ -135,6 +136,24 @@ class BiometricApiTest {
 	}
 
 	@Test
+	@DisplayName("챌린지 응답은 {challengeId, expiresInSeconds, claims{nonce=challengeId, aud, azp, purpose, dih}} (payload 없음)")
+	void challengeResponseShape() throws Exception {
+		String body = mvc.perform(post("/api/auth/biometric/challenge").contentType(MediaType.APPLICATION_JSON)
+						.content("{\"device\":{\"deviceId\":\"%s\",\"platform\":\"ANDROID\"}}".formatted(DEVICE_ID)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.expiresInSeconds").value(120))
+				.andExpect(jsonPath("$.claims.aud").value("demo-api"))
+				.andExpect(jsonPath("$.claims.azp").value("app.demo.merchant"))
+				.andExpect(jsonPath("$.claims.purpose").value("LOGIN"))
+				.andExpect(jsonPath("$.claims.dih").value(Sha256.hex(DEVICE_ID)))
+				.andExpect(jsonPath("$.payload").doesNotExist())
+				.andReturn().getResponse().getContentAsString();
+
+		String challengeId = JsonPath.read(body, "$.challengeId");
+		assertThat((String) JsonPath.read(body, "$.claims.nonce")).isEqualTo(challengeId);
+	}
+
+	@Test
 	@DisplayName("등록 API 는 Bearer 가 필요하다(401)")
 	void enrollRequiresAuth() throws Exception {
 		mvc.perform(post("/api/users/me/biometric/challenge")).andExpect(status().isUnauthorized());
@@ -146,8 +165,15 @@ class BiometricApiTest {
 		String challenge = mvc.perform(post("/api/auth/biometric/challenge").contentType(MediaType.APPLICATION_JSON)
 						.content("{\"device\":" + device + "}"))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-		return "{\"challengeId\":\"%s\",\"signature\":\"%s\",\"device\":%s}".formatted(JsonPath.read(challenge, "$.challengeId"),
-				BiometricTestKeys.sign(pair, JsonPath.read(challenge, "$.payload")), device);
+		return "{\"challengeId\":\"%s\",\"jws\":\"%s\",\"device\":%s}".formatted(JsonPath.read(challenge, "$.challengeId"),
+				BiometricTestKeys.jws(pair, claims(challenge), clock.instant()), device);
+	}
+
+	/** 챌린지 응답의 claims → 서명할 클레임 */
+	private static BiometricSigningClaims claims(String challengeResponse) {
+		return new BiometricSigningClaims(JsonPath.read(challengeResponse, "$.claims.nonce"), JsonPath.read(challengeResponse, "$.claims.aud"),
+				JsonPath.read(challengeResponse, "$.claims.azp"), JsonPath.read(challengeResponse, "$.claims.purpose"),
+				JsonPath.read(challengeResponse, "$.claims.dih"));
 	}
 
 	/** 로그인 완료와 같은 상태(이 기기로 Access-Token 발급 + 현재 세션 등록) */

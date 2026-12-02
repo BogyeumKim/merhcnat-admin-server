@@ -1,14 +1,18 @@
 package com.app.demo.auth.api.dto;
 
 import com.app.demo.auth.application.BiometricChallengeResult;
+import com.app.demo.auth.domain.BiometricSigningClaims;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 
-/** 생체 챌린지 발급 성공(200) 본문. 앱은 payload 를 기기 키로 서명해 expiresInSeconds 안에 challengeId 와 함께 보낸다(일회용). */
-@JsonPropertyOrder({"challengeId", "payload", "expiresInSeconds"})
+/**
+ * 생체 챌린지 발급 성공(200) 본문. 앱은 claims 에 iat(필수, 초)를 더해 기기 키로 JWS(ES256) 서명하고,
+ * expiresInSeconds 안에 challengeId 와 함께 보낸다(일회용).
+ */
+@JsonPropertyOrder({"challengeId", "expiresInSeconds", "claims"})
 @Getter
 @Builder(builderMethodName = "with", buildMethodName = "create")
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
@@ -16,16 +20,48 @@ public class BiometricChallengeResponse {
 
 	private final String challengeId;
 
-	/** 서명할 문자열(UTF-8 그대로 서명). 형식은 서버가 정하며 앱은 해석하지 않는다 */
-	private final String payload;
-
 	private final long expiresInSeconds;
+
+	/** JWS 클레임에 그대로 넣을 값(앱은 해석·변경하지 않는다) */
+	private final Claims claims;
 
 	public static BiometricChallengeResponse from(BiometricChallengeResult r) {
 		return BiometricChallengeResponse.with()
 				.challengeId(r.getChallengeId())
-				.payload(r.getPayload())
 				.expiresInSeconds(r.getExpiresInSeconds())
+				.claims(Claims.from(r.getClaims()))
 				.create();
+	}
+
+	@JsonPropertyOrder({"nonce", "aud", "azp", "purpose", "dih"})
+	@Getter
+	@Builder(builderMethodName = "with", buildMethodName = "create")
+	@AllArgsConstructor(access = AccessLevel.PRIVATE)
+	public static class Claims {
+
+		/** 서버 챌린지 값(일회용) */
+		private final String nonce;
+
+		/** 이 서버 */
+		private final String aud;
+
+		/** 이 앱 */
+		private final String azp;
+
+		/** ENROLL | LOGIN */
+		private final String purpose;
+
+		/** 기기 ID 의 SHA-256 hex */
+		private final String dih;
+
+		static Claims from(BiometricSigningClaims c) {
+			return Claims.with()
+					.nonce(c.nonce())
+					.aud(c.aud())
+					.azp(c.azp())
+					.purpose(c.purpose())
+					.dih(c.dih())
+					.create();
+		}
 	}
 }

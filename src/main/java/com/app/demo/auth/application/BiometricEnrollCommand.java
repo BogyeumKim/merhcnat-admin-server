@@ -16,8 +16,8 @@ public class BiometricEnrollCommand {
 	/** EC P-256 공개키 X.509 SPKI base64url */
 	private final String publicKey;
 
-	/** 챌린지 payload 에 대한 SHA256withECDSA(DER) 서명 base64url */
-	private final String signature;
+	/** 등록 챌린지 클레임을 이 키(publicKey)로 서명한 JWS compact(ES256) — 키 보유 증명 */
+	private final String jws;
 
 	/** 등록 기기 비밀키 원문(로그인 완료 때 받은 값) */
 	private final String deviceSecret;

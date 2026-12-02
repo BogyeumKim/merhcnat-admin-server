@@ -16,8 +16,8 @@ public class BiometricLoginCommand {
 
 	private final String challengeId;
 
-	/** 로그인 챌린지 payload 에 대한 서명 base64url */
-	private final String signature;
+	/** 로그인 챌린지 클레임을 등록 키로 서명한 JWS compact(ES256) */
+	private final String jws;
 
 	private final DeviceInfo device;
 

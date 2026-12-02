@@ -9,10 +9,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-import com.app.demo.auth.config.BiometricProperties;
 import com.app.demo.auth.domain.BiometricKey;
 import com.app.demo.auth.domain.BiometricPurpose;
 import com.app.demo.auth.domain.BiometricTestKeys;
+import com.app.demo.auth.infrastructure.NimbusBiometricSignatureVerifier;
 import com.app.demo.auth.exception.AuthErrorCode;
 import com.app.demo.global.exception.BusinessException;
 import com.app.demo.global.exception.ErrorCode;
@@ -48,8 +48,9 @@ class BiometricEnrollServiceTest {
 	private final UserRepository users = mock(UserRepository.class);
 	private final UserInfoRepository infos = mock(UserInfoRepository.class);
 	private final BiometricChallengeService challenges =
-			new BiometricChallengeService(new InMemoryBiometricChallengeStore(), new BiometricProperties(120), clock);
-	private final BiometricEnrollService service = new BiometricEnrollService(users, infos, challenges, clock);
+			new BiometricChallengeService(new InMemoryBiometricChallengeStore(), BiometricTestKeys.PROPS, clock);
+	private final BiometricEnrollService service = new BiometricEnrollService(users, infos, challenges,
+			new NimbusBiometricSignatureVerifier(BiometricTestKeys.PROPS, clock), clock);
 
 	private final AuthUser auth = authUser("jti-1");
 	private final KeyPair pair = BiometricTestKeys.p256();
@@ -67,7 +68,7 @@ class BiometricEnrollServiceTest {
 	void enrolls() {
 		BiometricChallengeResult challenge = service.issueEnrollChallenge(auth);
 
-		String keyId = service.enroll(auth, command(challenge, BiometricTestKeys.sign(pair, challenge.getPayload())));
+		String keyId = service.enroll(auth, command(challenge, BiometricTestKeys.jws(pair, challenge.getClaims(), clock.instant())));
 
 		String expectedKeyId = BiometricKey.parse(BiometricTestKeys.publicKey(pair)).keyId();
 		assertThat(keyId).isEqualTo(expectedKeyId);
@@ -82,13 +83,13 @@ class BiometricEnrollServiceTest {
 		BiometricChallengeResult otherSession = service.issueEnrollChallenge(authUser("jti-old"));
 		BiometricChallengeResult login = challenges.issue(BiometricPurpose.LOGIN, Sha256.hex(DEVICE_ID), null, null);
 		BiometricChallengeResult used = service.issueEnrollChallenge(auth);
-		service.enroll(auth, command(used, BiometricTestKeys.sign(pair, used.getPayload())));
+		service.enroll(auth, command(used, BiometricTestKeys.jws(pair, used.getClaims(), clock.instant())));
 
-		assertError(() -> service.enroll(auth, command(otherSession, BiometricTestKeys.sign(pair, otherSession.getPayload()))),
+		assertError(() -> service.enroll(auth, command(otherSession, BiometricTestKeys.jws(pair, otherSession.getClaims(), clock.instant()))),
 				AuthErrorCode.BIOMETRIC_CHALLENGE_INVALID);
-		assertError(() -> service.enroll(auth, command(login, BiometricTestKeys.sign(pair, login.getPayload()))),
+		assertError(() -> service.enroll(auth, command(login, BiometricTestKeys.jws(pair, login.getClaims(), clock.instant()))),
 				AuthErrorCode.BIOMETRIC_CHALLENGE_INVALID);
-		assertError(() -> service.enroll(auth, command(used, BiometricTestKeys.sign(pair, used.getPayload()))),
+		assertError(() -> service.enroll(auth, command(used, BiometricTestKeys.jws(pair, used.getClaims(), clock.instant()))),
 				AuthErrorCode.BIOMETRIC_CHALLENGE_INVALID);
 	}
 
@@ -97,7 +98,7 @@ class BiometricEnrollServiceTest {
 	void wrongDeviceSecret() {
 		BiometricChallengeResult challenge = service.issueEnrollChallenge(auth);
 		BiometricEnrollCommand cmd = BiometricEnrollCommand.with().challengeId(challenge.getChallengeId())
-				.publicKey(BiometricTestKeys.publicKey(pair)).signature(BiometricTestKeys.sign(pair, challenge.getPayload()))
+				.publicKey(BiometricTestKeys.publicKey(pair)).jws(BiometricTestKeys.jws(pair, challenge.getClaims(), clock.instant()))
 				.deviceSecret("wrong").platform("ANDROID").create();
 
 		assertError(() -> service.enroll(auth, cmd), UserErrorCode.DEVICE_NOT_VERIFIED);
@@ -110,7 +111,7 @@ class BiometricEnrollServiceTest {
 		given(users.findById(USER_ID)).willReturn(Optional.of(user(0)));
 		BiometricChallengeResult challenge = service.issueEnrollChallenge(auth);
 
-		assertError(() -> service.enroll(auth, command(challenge, BiometricTestKeys.sign(pair, challenge.getPayload()))),
+		assertError(() -> service.enroll(auth, command(challenge, BiometricTestKeys.jws(pair, challenge.getClaims(), clock.instant()))),
 				AuthErrorCode.UNSUPPORTED_LOGIN_TYPE);
 	}
 
@@ -119,7 +120,7 @@ class BiometricEnrollServiceTest {
 	void signatureByOtherKey() {
 		BiometricChallengeResult challenge = service.issueEnrollChallenge(auth);
 
-		assertError(() -> service.enroll(auth, command(challenge, BiometricTestKeys.sign(BiometricTestKeys.p256(), challenge.getPayload()))),
+		assertError(() -> service.enroll(auth, command(challenge, BiometricTestKeys.jws(BiometricTestKeys.p256(), challenge.getClaims(), clock.instant()))),
 				AuthErrorCode.BIOMETRIC_KEY_INVALID);
 	}
 
@@ -129,7 +130,7 @@ class BiometricEnrollServiceTest {
 		given(infos.enrollBiometric(any(), any(), any(), any(), any())).willReturn(false);
 		BiometricChallengeResult challenge = service.issueEnrollChallenge(auth);
 
-		assertError(() -> service.enroll(auth, command(challenge, BiometricTestKeys.sign(pair, challenge.getPayload()))),
+		assertError(() -> service.enroll(auth, command(challenge, BiometricTestKeys.jws(pair, challenge.getClaims(), clock.instant()))),
 				UserErrorCode.DEVICE_NOT_FOUND);
 	}
 
@@ -141,9 +142,9 @@ class BiometricEnrollServiceTest {
 		assertError(() -> service.issueEnrollChallenge(noDevice), UserErrorCode.DEVICE_NOT_IN_TOKEN);
 	}
 
-	private BiometricEnrollCommand command(BiometricChallengeResult challenge, String signature) {
+	private BiometricEnrollCommand command(BiometricChallengeResult challenge, String jws) {
 		return BiometricEnrollCommand.with().challengeId(challenge.getChallengeId()).publicKey(BiometricTestKeys.publicKey(pair))
-				.signature(signature).deviceSecret(DEVICE_SECRET).platform("ANDROID").create();
+				.jws(jws).deviceSecret(DEVICE_SECRET).platform("ANDROID").create();
 	}
 
 	private AuthUser authUser(String jti) {

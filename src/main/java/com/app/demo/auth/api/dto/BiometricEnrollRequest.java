@@ -27,9 +27,10 @@ public class BiometricEnrollRequest {
 	@Size(max = 200)
 	private final String publicKey;
 
+	/** 등록 챌린지 클레임 + iat 를 이 키로 서명한 JWS compact(ES256) — 키 보유 증명 */
 	@NotBlank
-	@Size(max = 200)
-	private final String signature;
+	@Size(max = 2048)
+	private final String jws;
 
 	/** 로그인 완료 때 받은 기기 비밀키 */
 	@NotBlank
@@ -45,7 +46,7 @@ public class BiometricEnrollRequest {
 		return BiometricEnrollCommand.with()
 				.challengeId(challengeId)
 				.publicKey(publicKey)
-				.signature(signature)
+				.jws(jws)
 				.deviceSecret(deviceSecret)
 				.platform(upperPlatform)
 				.create();

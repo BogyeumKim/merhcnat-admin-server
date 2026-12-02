@@ -3,6 +3,7 @@ package com.app.demo.auth.application;
 import com.app.demo.auth.config.BiometricProperties;
 import com.app.demo.auth.domain.BiometricChallenge;
 import com.app.demo.auth.domain.BiometricChallengeStore;
+import com.app.demo.auth.domain.BiometricSigningClaims;
 import com.app.demo.auth.domain.BiometricPurpose;
 import java.security.SecureRandom;
 import java.time.Clock;
@@ -25,7 +26,7 @@ class BiometricChallengeService {
 	private final BiometricProperties props;
 	private final Clock clock;
 
-	/** 새 챌린지를 저장하고 앱에 내려줄 값(ID·서명할 문자열·유효시간)을 돌려준다 */
+	/** 새 챌린지를 저장하고 앱에 내려줄 값(ID·서명할 클레임·유효시간)을 돌려준다 */
 	BiometricChallengeResult issue(BiometricPurpose purpose, String deviceIdHash, @Nullable String userId, @Nullable String sessionJti) {
 		long ttlSeconds = props.challengeTtlSeconds();
 		BiometricChallenge challenge = new BiometricChallenge(newChallengeId(), purpose, deviceIdHash, userId, sessionJti,
@@ -33,7 +34,7 @@ class BiometricChallengeService {
 		store.save(challenge, Duration.ofSeconds(ttlSeconds));
 		return BiometricChallengeResult.with()
 				.challengeId(challenge.challengeId())
-				.payload(challenge.payload())
+				.claims(claimsOf(challenge))
 				.expiresInSeconds(ttlSeconds)
 				.create();
 	}
@@ -41,6 +42,12 @@ class BiometricChallengeService {
 	/** 꺼내면서 지운다(한 번만 성공). 없음·만료·이미 사용이면 empty */
 	Optional<BiometricChallenge> consume(String challengeId) {
 		return store.consume(challengeId);
+	}
+
+	/** 이 챌린지로 앱이 서명해야 하는 클레임(발급 응답과 검증 기대값이 같은 곳에서 만들어진다) */
+	BiometricSigningClaims claimsOf(BiometricChallenge challenge) {
+		return new BiometricSigningClaims(challenge.challengeId(), props.audience(), props.authorizedParty(),
+				challenge.purpose().name(), challenge.deviceIdHash());
 	}
 
 	/** 256bit 난수 → base64url(패딩 없음) */

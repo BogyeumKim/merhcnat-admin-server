@@ -13,9 +13,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.app.demo.auth.config.AuthProperties;
-import com.app.demo.auth.config.BiometricProperties;
 import com.app.demo.auth.domain.BiometricPurpose;
 import com.app.demo.auth.domain.BiometricTestKeys;
+import com.app.demo.auth.infrastructure.NimbusBiometricSignatureVerifier;
 import com.app.demo.auth.exception.AuthErrorCode;
 import com.app.demo.global.exception.BusinessException;
 import com.app.demo.global.exception.ErrorCode;
@@ -28,6 +28,8 @@ import com.app.demo.user.domain.User;
 import com.app.demo.user.domain.UserInfo;
 import com.app.demo.user.domain.UserInfoRepository;
 import com.app.demo.user.domain.UserRepository;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
 import java.security.KeyPair;
 import java.time.Clock;
 import java.time.Instant;
@@ -61,10 +63,10 @@ class BiometricLoginServiceTest {
 	private final LoginCompletion completion = mock(LoginCompletion.class);
 	private final DeviceIntegrityService integrity = mock(DeviceIntegrityService.class);
 	private final BiometricChallengeService challenges =
-			new BiometricChallengeService(new InMemoryBiometricChallengeStore(), new BiometricProperties(120), clock);
+			new BiometricChallengeService(new InMemoryBiometricChallengeStore(), BiometricTestKeys.PROPS, clock);
 	private final AccountLockService accountLock = new AccountLockService(users, infos, sessions, authProps, clock);
 	private final BiometricLoginService service = new BiometricLoginService(users, infos, accountLock, challenges,
-			passwordChallenges, completion, new PasswordChangePolicy(authProps, clock), integrity, clock);
+			new NimbusBiometricSignatureVerifier(BiometricTestKeys.PROPS, clock), passwordChallenges, completion, new PasswordChangePolicy(authProps, clock), integrity, clock);
 
 	private final KeyPair pair = BiometricTestKeys.p256();
 	private final LoginStep.Completed completed = new LoginStep.Completed(SessionResult.with().userId(USER_ID).create(), "access");
@@ -79,11 +81,11 @@ class BiometricLoginServiceTest {
 	}
 
 	@Test
-	@DisplayName("등록 키로 서버 payload 를 서명하면 로그인 완료(MATCH), 마지막 사용 시각 기록, 예약한 횟수는 환불")
+	@DisplayName("등록 키로 서버 클레임을 JWS(ES256) 서명하면 로그인 완료(MATCH), 마지막 사용 시각 기록, 예약한 횟수는 환불")
 	void signedChallengeCompletes() {
 		BiometricChallengeResult challenge = service.issueLoginChallenge(DEVICE);
 
-		LoginStep step = service.login(command(challenge.getChallengeId(), BiometricTestKeys.sign(pair, challenge.getPayload()), DEVICE_SECRET));
+		LoginStep step = service.login(command(challenge.getChallengeId(), BiometricTestKeys.jws(pair, challenge.getClaims(), clock.instant()), DEVICE_SECRET));
 
 		assertThat(step).isSameAs(completed);
 		verify(completion).complete(any(), eq(1), eq(DEVICE), eq(DeviceState.MATCH));
@@ -95,10 +97,10 @@ class BiometricLoginServiceTest {
 	@DisplayName("챌린지는 한 번만 쓸 수 있다(같은 challengeId 재사용은 401 BIOMETRIC_INVALID)")
 	void challengeIsSingleUse() {
 		BiometricChallengeResult challenge = service.issueLoginChallenge(DEVICE);
-		String signature = BiometricTestKeys.sign(pair, challenge.getPayload());
-		service.login(command(challenge.getChallengeId(), signature, DEVICE_SECRET));
+		String jws = BiometricTestKeys.jws(pair, challenge.getClaims(), clock.instant());
+		service.login(command(challenge.getChallengeId(), jws, DEVICE_SECRET));
 
-		assertInvalid(() -> service.login(command(challenge.getChallengeId(), signature, DEVICE_SECRET)));
+		assertInvalid(() -> service.login(command(challenge.getChallengeId(), jws, DEVICE_SECRET)));
 	}
 
 	@Test
@@ -107,8 +109,8 @@ class BiometricLoginServiceTest {
 		BiometricChallengeResult otherDevice = service.issueLoginChallenge(DeviceInfo.of("device-2", "ANDROID", null, null, null));
 		BiometricChallengeResult enroll = challenges.issue(BiometricPurpose.ENROLL, Sha256.hex(DEVICE_ID), USER_ID, "jti");
 
-		assertInvalid(() -> service.login(command(otherDevice.getChallengeId(), BiometricTestKeys.sign(pair, otherDevice.getPayload()), DEVICE_SECRET)));
-		assertInvalid(() -> service.login(command(enroll.getChallengeId(), BiometricTestKeys.sign(pair, enroll.getPayload()), DEVICE_SECRET)));
+		assertInvalid(() -> service.login(command(otherDevice.getChallengeId(), BiometricTestKeys.jws(pair, otherDevice.getClaims(), clock.instant()), DEVICE_SECRET)));
+		assertInvalid(() -> service.login(command(enroll.getChallengeId(), BiometricTestKeys.jws(pair, enroll.getClaims(), clock.instant()), DEVICE_SECRET)));
 		assertInvalid(() -> service.login(command("missing", "sig", DEVICE_SECRET)));
 		verify(users, never()).reserveAttempt(any(), anyInt());
 	}
@@ -135,12 +137,25 @@ class BiometricLoginServiceTest {
 	void signatureFailureCounted() {
 		given(users.failCount(USER_ID)).willReturn(1);
 		BiometricChallengeResult challenge = service.issueLoginChallenge(DEVICE);
-		String foreignSignature = BiometricTestKeys.sign(BiometricTestKeys.p256(), challenge.getPayload());
+		String foreignSignature = BiometricTestKeys.jws(BiometricTestKeys.p256(), challenge.getClaims(), clock.instant());
 
 		assertInvalid(() -> service.login(command(challenge.getChallengeId(), foreignSignature, DEVICE_SECRET)));
 		verify(users).reserveAttempt(USER_ID, 5);
 		verify(users, never()).refundAttempt(USER_ID);
 		verifyNoInteractions(completion);
+	}
+
+	@Test
+	@DisplayName("등록 키로 서명했어도 클레임이 챌린지와 다르면(다른 기기 해시) 서명 실패와 같다: 401 BIOMETRIC_INVALID + 횟수 합산")
+	void claimMismatchCountedLikeSignatureFailure() {
+		given(users.failCount(USER_ID)).willReturn(1);
+		BiometricChallengeResult challenge = service.issueLoginChallenge(DEVICE);
+		String tampered = BiometricTestKeys.sign(pair, new JWSHeader(JWSAlgorithm.ES256),
+				BiometricTestKeys.claimsSet(challenge.getClaims(), clock.instant()).claim("dih", "other-device-hash").build());
+
+		assertInvalid(() -> service.login(command(challenge.getChallengeId(), tampered, DEVICE_SECRET)));
+		verify(users).reserveAttempt(USER_ID, 5);
+		verify(users, never()).refundAttempt(USER_ID);
 	}
 
 	@Test
@@ -197,16 +212,16 @@ class BiometricLoginServiceTest {
 
 	private LoginStep loginWithValidSignature() {
 		BiometricChallengeResult challenge = service.issueLoginChallenge(DEVICE);
-		return service.login(command(challenge.getChallengeId(), BiometricTestKeys.sign(pair, challenge.getPayload()), DEVICE_SECRET));
+		return service.login(command(challenge.getChallengeId(), BiometricTestKeys.jws(pair, challenge.getClaims(), clock.instant()), DEVICE_SECRET));
 	}
 
 	private LoginStep loginWithFreshChallenge(String deviceSecret) {
 		BiometricChallengeResult challenge = service.issueLoginChallenge(DEVICE);
-		return service.login(command(challenge.getChallengeId(), BiometricTestKeys.sign(pair, challenge.getPayload()), deviceSecret));
+		return service.login(command(challenge.getChallengeId(), BiometricTestKeys.jws(pair, challenge.getClaims(), clock.instant()), deviceSecret));
 	}
 
-	private static BiometricLoginCommand command(String challengeId, String signature, String deviceSecret) {
-		return BiometricLoginCommand.with().challengeId(challengeId).signature(signature).device(DEVICE).deviceSecret(deviceSecret).create();
+	private static BiometricLoginCommand command(String challengeId, String jws, String deviceSecret) {
+		return BiometricLoginCommand.with().challengeId(challengeId).jws(jws).device(DEVICE).deviceSecret(deviceSecret).create();
 	}
 
 	private UserInfo enrolledInfo() {

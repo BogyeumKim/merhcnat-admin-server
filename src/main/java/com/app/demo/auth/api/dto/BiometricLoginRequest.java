@@ -27,10 +27,10 @@ public class BiometricLoginRequest {
 	@Size(max = 64)
 	private final String challengeId;
 
-	/** 챌린지 payload 의 SHA256withECDSA(DER) 서명 base64url. P-256 DER 서명은 72바이트(base64url 96자) 이하 */
+	/** 챌린지 클레임 + iat 를 등록 키로 서명한 JWS compact(ES256, 서명은 R||S 64바이트). 클레임이 작아 보통 500자 안팎 */
 	@NotBlank
-	@Size(max = 200)
-	private final String signature;
+	@Size(max = 2048)
+	private final String jws;
 
 	@Valid
 	private final @Nullable DeviceRequest device;
@@ -40,7 +40,7 @@ public class BiometricLoginRequest {
 		DeviceInfo deviceInfo = deviceOrMissing.toDomain();
 		return BiometricLoginCommand.with()
 				.challengeId(challengeId)
-				.signature(signature)
+				.jws(jws)
 				.device(deviceInfo)
 				.deviceSecret(deviceOrMissing.getDeviceSecret())
 				.integrity(deviceOrMissing.integrityProof())

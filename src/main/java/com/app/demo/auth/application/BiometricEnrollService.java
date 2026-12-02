@@ -3,6 +3,7 @@ package com.app.demo.auth.application;
 import com.app.demo.auth.domain.BiometricChallenge;
 import com.app.demo.auth.domain.BiometricKey;
 import com.app.demo.auth.domain.BiometricPurpose;
+import com.app.demo.auth.domain.BiometricSignatureVerifier;
 import com.app.demo.auth.exception.AuthErrorCode;
 import com.app.demo.global.exception.BusinessException;
 import com.app.demo.global.exception.CommonErrorCode;
@@ -36,6 +37,7 @@ public class BiometricEnrollService {
 	private final UserRepository users;
 	private final UserInfoRepository infos;
 	private final BiometricChallengeService challenges;
+	private final BiometricSignatureVerifier signatures;
 	private final Clock clock;
 
 	/** 등록 챌린지 발급. 이 세션(jti)·이 기기(토큰의 기기 해시)에서만 쓸 수 있다 */
@@ -69,9 +71,9 @@ public class BiometricEnrollService {
 			throw new BusinessException(AuthErrorCode.UNSUPPORTED_LOGIN_TYPE);
 		}
 
-		// ── [4단계] 키: P-256 공개키 + 그 키로 챌린지를 서명했는지(키 보유 증명) ──
+		// ── [4단계] 키: P-256 공개키 + 그 키로 챌린지 클레임을 JWS(ES256) 서명했는지(키 보유 증명) ──
 		BiometricKey key = BiometricKey.parse(cmd.getPublicKey());
-		if (!key.verifies(challenge.payload(), cmd.getSignature())) {
+		if (!signatures.verifies(key, cmd.getJws(), challenges.claimsOf(challenge))) {
 			throw new BusinessException(AuthErrorCode.BIOMETRIC_KEY_INVALID);
 		}
 

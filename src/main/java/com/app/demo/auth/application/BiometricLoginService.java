@@ -3,6 +3,8 @@ package com.app.demo.auth.application;
 import com.app.demo.auth.domain.BiometricChallenge;
 import com.app.demo.auth.domain.BiometricKey;
 import com.app.demo.auth.domain.BiometricPurpose;
+import com.app.demo.auth.domain.BiometricSignatureVerifier;
+import com.app.demo.auth.domain.BiometricSigningClaims;
 import com.app.demo.auth.domain.IdMasking;
 import com.app.demo.auth.exception.AuthErrorCode;
 import com.app.demo.global.exception.BusinessException;
@@ -41,6 +43,7 @@ public class BiometricLoginService {
 	private final UserInfoRepository infos;
 	private final AccountLockService accountLock;
 	private final BiometricChallengeService challenges;
+	private final BiometricSignatureVerifier signatures;
 	private final ChallengeService passwordChallenges;
 	private final LoginCompletion completion;
 	private final PasswordChangePolicy passwordChangePolicy;
@@ -81,13 +84,14 @@ public class BiometricLoginService {
 		accountLock.checkUsable(user);
 		LoginType type = user.loginType().filter(t -> t == LoginType.MESSAGE).orElseThrow(BiometricLoginService::invalid);
 
-		// ── [4단계] 서명: 이 기기에 등록된 공개키로 서버가 다시 만든 payload 를 확인(예약 → 비교 → 성공 시 환불, 5회 합산 잠금) ──
+		// ── [4단계] 서명: 이 기기에 등록된 공개키로 JWS 를 확인하고 클레임을 서버가 저장한 챌린지와 비교(예약 → 비교 → 성공 시 환불, 5회 합산 잠금) ──
 		String publicKey = info.getBioPublicKey();
 		if (publicKey == null) {
 			throw invalid(); // 미등록: 서명을 비교할 키가 없으므로 횟수에 합산하지 않는다
 		}
 		BiometricKey key = BiometricKey.parse(publicKey);
-		accountLock.verifySecret(user.getUserId(), () -> key.verifies(challenge.payload(), cmd.getSignature()), _ -> invalid());
+		BiometricSigningClaims expected = challenges.claimsOf(challenge);
+		accountLock.verifySecret(user.getUserId(), () -> signatures.verifies(key, cmd.getJws(), expected), _ -> invalid());
 
 		// ── [5단계] 완료: 비밀번호 변경 필요 → 로그인 완료(실패 횟수 0, 세션 교체) ──
 		Optional<PasswordChangeReason> changeReason = passwordChangePolicy.reasonFor(user);
