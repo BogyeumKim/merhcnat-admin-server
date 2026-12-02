@@ -7,6 +7,7 @@ import com.app.demo.global.security.Sha256;
 import com.app.demo.user.domain.DeviceInfo;
 import com.app.demo.user.domain.DeviceState;
 import com.app.demo.user.domain.User;
+import com.app.demo.user.domain.UserInfo;
 import com.app.demo.user.domain.UserInfoRepository;
 import com.app.demo.user.domain.UserRepository;
 import java.security.SecureRandom;
@@ -75,6 +76,7 @@ class LoginCompletion {
 	/** 로그인 완료 응답용 세션 정보. 만료된 비밀번호는 완료 전에 변경을 강제하므로 passwordChangeRequired 는 보통 false 다. */
 	private SessionResult session(User user, @Nullable Integer loginType, DeviceState state, @Nullable String deviceSecret) {
 		boolean required = user.isPasswordExpired(LocalDateTime.now(clock), authProps.passwordExpireDays());
+		boolean biometricEnrolled = infos.find(user.getUserId()).map(UserInfo::hasBiometricKey).orElse(false); // 기기 등록 반영 뒤에 읽는다
 		return SessionResult.with()
 				.userId(user.getUserId())
 				.loginType(loginType)
@@ -83,6 +85,7 @@ class LoginCompletion {
 				.passwordChangeRequired(required)
 				.passwordChangedAt(user.getLastChangePw())
 				.deviceSecret(deviceSecret)
+				.biometricEnrolled(biometricEnrolled)
 				.create();
 	}
 

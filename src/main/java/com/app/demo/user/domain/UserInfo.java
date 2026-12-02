@@ -25,6 +25,9 @@ public class UserInfo {
 	/** 등록 기기 비밀키의 SHA-256 hex. 원문은 기기(앱 SecureStore)에만 있다 */
 	private final @Nullable String deviceSecretHash;
 
+	/** 생체 로그인 공개키(EC P-256 SPKI base64url). 등록 기기에 묶이며 기기가 바뀌면 비워진다. 없으면 생체 로그인 미등록 */
+	private final @Nullable String bioPublicKey;
+
 	/** 마지막 사용된 TOTP time-step (재사용 방지) */
 	private final @Nullable Long lastTotpStep;
 
@@ -62,6 +65,11 @@ public class UserInfo {
 	 */
 	public boolean isTrustedDevice(String candidateDeviceId, @Nullable String deviceSecret) {
 		return hasDevice(candidateDeviceId) && Sha256.matches(deviceSecret, deviceSecretHash);
+	}
+
+	/** 생체 로그인 키가 등록돼 있는지 */
+	public boolean hasBiometricKey() {
+		return bioPublicKey != null;
 	}
 
 	/** 주어진 jti 가 지금 유효한 챌린지인지 (이미 사용했거나, 더 새로운 로그인이 발급됐거나, 유효 시각이 지나면 false) */

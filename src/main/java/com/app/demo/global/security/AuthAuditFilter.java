@@ -36,15 +36,20 @@ import org.springframework.web.util.UrlPathHelper;
 @Order(Ordered.HIGHEST_PRECEDENCE + 10)
 public class AuthAuditFilter extends OncePerRequestFilter {
 
-	private static final Map<String, String> EVENTS = Map.of(
-			"POST /api/auth/login", "LOGIN",
-			"POST /api/auth/integrity/nonce", "INTEGRITY_NONCE",
-			"POST /api/auth/otp/send", "OTP_SEND",
-			"POST /api/auth/otp/verify", "OTP_VERIFY",
-			"POST /api/auth/password/temp", "PASSWORD_TEMP",
-			"POST /api/auth/logout", "LOGOUT",
-			"PUT /api/users/me/password", "PASSWORD_CHANGE",
-			"PUT /api/devices/me", "DEVICE_PUSH_UPDATE");
+	private static final Map<String, String> EVENTS = Map.ofEntries(
+			Map.entry("POST /api/auth/login", "LOGIN"),
+			Map.entry("POST /api/auth/integrity/nonce", "INTEGRITY_NONCE"),
+			Map.entry("POST /api/auth/otp/send", "OTP_SEND"),
+			Map.entry("POST /api/auth/otp/verify", "OTP_VERIFY"),
+			Map.entry("POST /api/auth/password/temp", "PASSWORD_TEMP"),
+			Map.entry("POST /api/auth/logout", "LOGOUT"),
+			Map.entry("POST /api/auth/biometric/challenge", "BIO_CHALLENGE"),
+			Map.entry("POST /api/auth/biometric/login", "BIO_LOGIN"),
+			Map.entry("PUT /api/users/me/password", "PASSWORD_CHANGE"),
+			Map.entry("POST /api/users/me/biometric/challenge", "BIO_ENROLL_CHALLENGE"),
+			Map.entry("POST /api/users/me/biometric", "BIO_ENROLL"),
+			Map.entry("DELETE /api/users/me/biometric", "BIO_DELETE"),
+			Map.entry("PUT /api/devices/me", "DEVICE_PUSH_UPDATE"));
 
 	@Override
 	protected boolean shouldNotFilter(HttpServletRequest request) {

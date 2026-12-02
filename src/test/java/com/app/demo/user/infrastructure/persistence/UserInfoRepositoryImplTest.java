@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.app.demo.user.domain.DeviceInfo;
 import com.app.demo.user.domain.UserInfo;
 import com.app.demo.user.domain.UserInfoRepository;
+import com.app.demo.user.domain.UserInfoRepository.BiometricKeyRecord;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,6 +21,9 @@ import org.springframework.test.context.ActiveProfiles;
 class UserInfoRepositoryImplTest {
 
 	private static final String USER_ID = "zz_otp_repo_test";
+	private static final String OTHER_USER_ID = "zz_otp_repo_test2";
+	private static final DeviceInfo BIO_DEVICE = DeviceInfo.of("zz-bio-device-1", "ANDROID", null, null, null);
+	private static final BiometricKeyRecord BIO_KEY = new BiometricKeyRecord("a".repeat(64), "pk", "ANDROID");
 	private static final LocalDateTime NOW = LocalDateTime.of(2026, 1, 1, 12, 0);
 
 	@Autowired
@@ -34,15 +38,81 @@ class UserInfoRepositoryImplTest {
 	@BeforeEach
 	void setUp() {
 		userMapper.deleteById(USER_ID);
-		UserEntity user = new UserEntity();
-		user.setUserId(USER_ID);
-		userMapper.insert(user);
-		infos.findOrCreate(USER_ID);
+		userMapper.deleteById(OTHER_USER_ID);
+		insertUser(USER_ID, 1);
 	}
 
 	@AfterEach
 	void tearDown() {
 		userMapper.deleteById(USER_ID);
+		userMapper.deleteById(OTHER_USER_ID);
+	}
+
+	private void insertUser(String userId, int loginType) {
+		UserEntity user = new UserEntity();
+		user.setUserId(userId);
+		user.setLoginType(loginType);
+		userMapper.insert(user);
+		infos.findOrCreate(userId);
+	}
+
+	@Test
+	@DisplayName("생체 키 저장은 확인한 기기·비밀키 해시·MESSAGE 유형일 때만(조건부 UPDATE), 맞으면 덮어쓴다")
+	void enrollBiometricIsConditional() {
+		infos.registerDevice(USER_ID, BIO_DEVICE, "secret-hash-1");
+
+		assertThat(infos.enrollBiometric(USER_ID, "zz-other-device", "secret-hash-1", BIO_KEY, NOW)).isFalse();
+		assertThat(infos.enrollBiometric(USER_ID, BIO_DEVICE.getDeviceId(), "secret-hash-old", BIO_KEY, NOW)).isFalse();
+		assertThat(infos.findOrCreate(USER_ID).hasBiometricKey()).isFalse();
+
+		assertThat(infos.enrollBiometric(USER_ID, BIO_DEVICE.getDeviceId(), "secret-hash-1", BIO_KEY, NOW)).isTrue();
+		assertThat(infos.findOrCreate(USER_ID).getBioPublicKey()).isEqualTo("pk");
+
+		UserEntity totp = userMapper.selectById(USER_ID);
+		totp.setLoginType(0);
+		userMapper.updateById(totp);
+		assertThat(infos.enrollBiometric(USER_ID, BIO_DEVICE.getDeviceId(), "secret-hash-1", BIO_KEY, NOW)).isFalse();
+	}
+
+	@Test
+	@DisplayName("같은 기기로 다시 로그인(OTP 재통과로 비밀키 재발급 포함)하면 생체 키 유지, 다른 기기로 바뀌면 지운다")
+	void registerDeviceKeepsBioOnSameDeviceOnly() {
+		infos.registerDevice(USER_ID, BIO_DEVICE, "secret-hash-1");
+		infos.enrollBiometric(USER_ID, BIO_DEVICE.getDeviceId(), "secret-hash-1", BIO_KEY, NOW);
+
+		infos.registerDevice(USER_ID, BIO_DEVICE, null);
+		infos.registerDevice(USER_ID, BIO_DEVICE, "secret-hash-2");
+		assertThat(infos.findOrCreate(USER_ID).hasBiometricKey()).isTrue();
+
+		infos.registerDevice(USER_ID, DeviceInfo.of("zz-bio-device-2", "IOS", null, null, null), "secret-hash-3");
+		assertThat(infos.findOrCreate(USER_ID).hasBiometricKey()).isFalse();
+	}
+
+	@Test
+	@DisplayName("다른 사용자가 이 기기로 로그인하면 이전 사용자의 기기·생체 키를 함께 비운다")
+	void deviceTakeoverClearsPreviousOwnerBio() {
+		insertUser(OTHER_USER_ID, 1);
+		infos.registerDevice(USER_ID, BIO_DEVICE, "secret-hash-1");
+		infos.enrollBiometric(USER_ID, BIO_DEVICE.getDeviceId(), "secret-hash-1", BIO_KEY, NOW);
+
+		infos.registerDevice(OTHER_USER_ID, BIO_DEVICE, "secret-hash-x");
+
+		UserInfo previous = infos.findOrCreate(USER_ID);
+		assertThat(previous.getDeviceId()).isNull();
+		assertThat(previous.hasBiometricKey()).isFalse();
+		assertThat(infos.findOrCreate(OTHER_USER_ID).hasBiometricKey()).isFalse();
+	}
+
+	@Test
+	@DisplayName("생체 키 해제는 멱등")
+	void clearBiometricIsIdempotent() {
+		infos.registerDevice(USER_ID, BIO_DEVICE, "secret-hash-1");
+		infos.enrollBiometric(USER_ID, BIO_DEVICE.getDeviceId(), "secret-hash-1", BIO_KEY, NOW);
+
+		infos.clearBiometric(USER_ID);
+		infos.clearBiometric(USER_ID);
+
+		assertThat(infos.findOrCreate(USER_ID).hasBiometricKey()).isFalse();
 	}
 
 	@Test

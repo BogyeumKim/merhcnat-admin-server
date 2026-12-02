@@ -63,6 +63,35 @@ public interface UserInfoRepository {
 	 */
 	void registerDevice(String userId, DeviceInfo device, @Nullable String deviceSecretHash);
 
+	// ── 생체 로그인 키 (등록 기기 1대에 1개) ──
+	/**
+	 * 생체 로그인 공개키를 저장한다(재등록은 덮어쓴다). UPDATE 한 문장에 아래 조건을 모두 걸어, 확인한 뒤 기기가 바뀌었거나
+	 * 기기 비밀키가 다시 발급됐거나 로그인 유형이 MESSAGE 가 아니게 됐으면 저장하지 않는다.
+	 * <ul>
+	 *   <li>등록 기기 ID 와 기기 비밀키 해시가 확인한 값 그대로</li>
+	 *   <li>user.login_type 이 MESSAGE(1·2)</li>
+	 * </ul>
+	 *
+	 * @return 저장했으면 true, 조건이 어긋나면 false
+	 */
+	boolean enrollBiometric(String userId, String deviceId, String deviceSecretHash, BiometricKeyRecord key, LocalDateTime now);
+
+	/** 생체 로그인 키를 지운다(이미 없어도 성공) */
+	void clearBiometric(String userId);
+
+	/** 생체 로그인 성공 시각 기록 */
+	void markBiometricUsed(String userId, LocalDateTime at);
+
+	/**
+	 * 저장할 생체 키 값.
+	 *
+	 * @param keyId     공개키(SPKI) SHA-256 hex
+	 * @param publicKey SPKI base64url
+	 * @param platform  IOS | ANDROID
+	 */
+	record BiometricKeyRecord(String keyId, String publicKey, String platform) {
+	}
+
 	/**
 	 * 현재 등록 기기의 푸시 토큰 갱신(보낸 값만, 갱신 시각 기록). 같은 토큰이 다른 사용자에 남아 있으면 해제한다.
 	 *

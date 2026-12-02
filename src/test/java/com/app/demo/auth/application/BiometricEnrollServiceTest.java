@@ -1,0 +1,161 @@
+package com.app.demo.auth.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+
+import com.app.demo.auth.config.BiometricProperties;
+import com.app.demo.auth.domain.BiometricKey;
+import com.app.demo.auth.domain.BiometricPurpose;
+import com.app.demo.auth.domain.BiometricTestKeys;
+import com.app.demo.auth.exception.AuthErrorCode;
+import com.app.demo.global.exception.BusinessException;
+import com.app.demo.global.exception.ErrorCode;
+import com.app.demo.global.security.AuthUser;
+import com.app.demo.global.security.Sha256;
+import com.app.demo.user.domain.UseType;
+import com.app.demo.user.domain.User;
+import com.app.demo.user.domain.UserInfo;
+import com.app.demo.user.domain.UserInfoRepository;
+import com.app.demo.user.domain.UserInfoRepository.BiometricKeyRecord;
+import com.app.demo.user.domain.UserRepository;
+import com.app.demo.user.exception.UserErrorCode;
+import java.security.KeyPair;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Optional;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+/** 생체 키 등록: 이 세션·이 기기의 등록 챌린지 → 등록 기기 + 기기 비밀키 → MESSAGE → 키 보유 서명 → 조건부 저장 */
+class BiometricEnrollServiceTest {
+
+	private static final String USER_ID = "unit_user";
+	private static final String DEVICE_ID = "device-1";
+	private static final String DEVICE_SECRET = "device-secret";
+
+	private final Clock clock = Clock.fixed(Instant.parse("2026-12-02T00:00:00Z"), ZoneId.of("Asia/Seoul"));
+	private final UserRepository users = mock(UserRepository.class);
+	private final UserInfoRepository infos = mock(UserInfoRepository.class);
+	private final BiometricChallengeService challenges =
+			new BiometricChallengeService(new InMemoryBiometricChallengeStore(), new BiometricProperties(120), clock);
+	private final BiometricEnrollService service = new BiometricEnrollService(users, infos, challenges, clock);
+
+	private final AuthUser auth = authUser("jti-1");
+	private final KeyPair pair = BiometricTestKeys.p256();
+
+	@BeforeEach
+	void setUp() {
+		given(infos.find(USER_ID)).willReturn(Optional.of(
+				UserInfo.with().userId(USER_ID).deviceId(DEVICE_ID).deviceSecretHash(Sha256.hex(DEVICE_SECRET)).create()));
+		given(users.findById(USER_ID)).willReturn(Optional.of(user(1)));
+		given(infos.enrollBiometric(any(), any(), any(), any(), any())).willReturn(true);
+	}
+
+	@Test
+	@DisplayName("등록 챌린지를 새 키로 서명하면 저장하고 서버가 만든 키 ID 를 돌려준다(확인한 기기·비밀키 해시를 조건으로)")
+	void enrolls() {
+		BiometricChallengeResult challenge = service.issueEnrollChallenge(auth);
+
+		String keyId = service.enroll(auth, command(challenge, BiometricTestKeys.sign(pair, challenge.getPayload())));
+
+		String expectedKeyId = BiometricKey.parse(BiometricTestKeys.publicKey(pair)).keyId();
+		assertThat(keyId).isEqualTo(expectedKeyId);
+		verify(infos).enrollBiometric(eq(USER_ID), eq(DEVICE_ID), eq(Sha256.hex(DEVICE_SECRET)),
+				eq(new BiometricKeyRecord(expectedKeyId, BiometricTestKeys.publicKey(pair), "ANDROID")),
+				eq(LocalDateTime.now(clock)));
+	}
+
+	@Test
+	@DisplayName("다른 세션(jti)·다른 용도·이미 쓴 챌린지는 400 BIOMETRIC_CHALLENGE_INVALID")
+	void foreignChallengeRejected() {
+		BiometricChallengeResult otherSession = service.issueEnrollChallenge(authUser("jti-old"));
+		BiometricChallengeResult login = challenges.issue(BiometricPurpose.LOGIN, Sha256.hex(DEVICE_ID), null, null);
+		BiometricChallengeResult used = service.issueEnrollChallenge(auth);
+		service.enroll(auth, command(used, BiometricTestKeys.sign(pair, used.getPayload())));
+
+		assertError(() -> service.enroll(auth, command(otherSession, BiometricTestKeys.sign(pair, otherSession.getPayload()))),
+				AuthErrorCode.BIOMETRIC_CHALLENGE_INVALID);
+		assertError(() -> service.enroll(auth, command(login, BiometricTestKeys.sign(pair, login.getPayload()))),
+				AuthErrorCode.BIOMETRIC_CHALLENGE_INVALID);
+		assertError(() -> service.enroll(auth, command(used, BiometricTestKeys.sign(pair, used.getPayload()))),
+				AuthErrorCode.BIOMETRIC_CHALLENGE_INVALID);
+	}
+
+	@Test
+	@DisplayName("기기 비밀키가 틀리면 400 DEVICE_NOT_VERIFIED, 저장하지 않는다")
+	void wrongDeviceSecret() {
+		BiometricChallengeResult challenge = service.issueEnrollChallenge(auth);
+		BiometricEnrollCommand cmd = BiometricEnrollCommand.with().challengeId(challenge.getChallengeId())
+				.publicKey(BiometricTestKeys.publicKey(pair)).signature(BiometricTestKeys.sign(pair, challenge.getPayload()))
+				.deviceSecret("wrong").platform("ANDROID").create();
+
+		assertError(() -> service.enroll(auth, cmd), UserErrorCode.DEVICE_NOT_VERIFIED);
+		verify(infos, never()).enrollBiometric(any(), any(), any(), any(), any());
+	}
+
+	@Test
+	@DisplayName("TOTP 사용자는 400 UNSUPPORTED_LOGIN_TYPE")
+	void totpRejected() {
+		given(users.findById(USER_ID)).willReturn(Optional.of(user(0)));
+		BiometricChallengeResult challenge = service.issueEnrollChallenge(auth);
+
+		assertError(() -> service.enroll(auth, command(challenge, BiometricTestKeys.sign(pair, challenge.getPayload()))),
+				AuthErrorCode.UNSUPPORTED_LOGIN_TYPE);
+	}
+
+	@Test
+	@DisplayName("다른 키로 서명했으면(키 보유 증명 실패) 400 BIOMETRIC_KEY_INVALID")
+	void signatureByOtherKey() {
+		BiometricChallengeResult challenge = service.issueEnrollChallenge(auth);
+
+		assertError(() -> service.enroll(auth, command(challenge, BiometricTestKeys.sign(BiometricTestKeys.p256(), challenge.getPayload()))),
+				AuthErrorCode.BIOMETRIC_KEY_INVALID);
+	}
+
+	@Test
+	@DisplayName("확인한 뒤 기기가 바뀌어 조건부 UPDATE 가 0건이면 400 DEVICE_NOT_FOUND")
+	void deviceChangedDuringEnroll() {
+		given(infos.enrollBiometric(any(), any(), any(), any(), any())).willReturn(false);
+		BiometricChallengeResult challenge = service.issueEnrollChallenge(auth);
+
+		assertError(() -> service.enroll(auth, command(challenge, BiometricTestKeys.sign(pair, challenge.getPayload()))),
+				UserErrorCode.DEVICE_NOT_FOUND);
+	}
+
+	@Test
+	@DisplayName("기기 없이 발급된 토큰은 챌린지도 받을 수 없다(400 DEVICE_REQUIRED)")
+	void tokenWithoutDevice() {
+		AuthUser noDevice = AuthUser.with().userId(USER_ID).jti("jti-1").expiresAt(clock.instant()).create();
+
+		assertError(() -> service.issueEnrollChallenge(noDevice), UserErrorCode.DEVICE_NOT_IN_TOKEN);
+	}
+
+	private BiometricEnrollCommand command(BiometricChallengeResult challenge, String signature) {
+		return BiometricEnrollCommand.with().challengeId(challenge.getChallengeId()).publicKey(BiometricTestKeys.publicKey(pair))
+				.signature(signature).deviceSecret(DEVICE_SECRET).platform("ANDROID").create();
+	}
+
+	private AuthUser authUser(String jti) {
+		return AuthUser.with().userId(USER_ID).deviceIdHash(Sha256.hex(DEVICE_ID)).jti(jti).expiresAt(clock.instant()).create();
+	}
+
+	private static User user(int loginType) {
+		return User.with().userId(USER_ID).loginTypeCode(loginType).userType(1).oldPasswords(List.of()).useType(UseType.ACTIVE).create();
+	}
+
+	private static void assertError(ThrowingCallable call, ErrorCode expected) {
+		assertThatThrownBy(call).isInstanceOfSatisfying(BusinessException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(expected));
+	}
+}

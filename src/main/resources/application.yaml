@@ -65,6 +65,8 @@ auth:
     mode: AUDIT                #   OFF(검증 안 함) / AUDIT(감사 로그만) / ENFORCE(FAILED·MISSING 이면 400 DEVICE_INSECURE)
                                #   TODO: 실제 검증기 연결 후 ENFORCE 로 전환(AUDIT 는 기록만, 변조 앱·루팅 기기의 생체 서명 악용을 실시간으로 막지 못함)
     nonce-ttl-seconds: 300     #   POST /api/auth/integrity/nonce 로 받은 일회용 nonce 유효시간
+  biometric:                   # 생체(기기 키 서명) 로그인. 지문 등은 기기 밖으로 나오지 않고 서버는 서명만 검증한다
+    challenge-ttl-seconds: 120 #   서명할 일회용 챌린지 유효시간(GETDEL 로 한 번만 소진)
 
 otp:
   length: 6                    # SMS/카카오 OTP 자릿수
@@ -122,6 +124,10 @@ logbook:
       - deviceId               # 기기 ID(원문은 다른 계정 기기 조회·등록 해제에 쓰일 수 있어 로그에 남기지 않는다)
       - token                  # 기기 무결성 토큰(device.integrity.token)
       - nonce                  # 무결성 nonce(요청·응답)
+      - signature              # 생체 로그인 서명
+      - publicKey              # 생체 로그인 공개키
+      - payload                # 생체 서명 대상 문자열(기기 ID 해시 포함)
+      - challengeId            # 생체 서명 챌린지 ID(일회용)
 
 # 운영 헬스체크(LB·k8s): /actuator/health 만 연다. 상세(구성 요소별 상태)는 노출하지 않는다
 management:

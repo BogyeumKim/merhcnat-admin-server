@@ -16,12 +16,14 @@ import com.app.demo.user.domain.DeviceInfo;
 import com.app.demo.user.domain.DeviceState;
 import com.app.demo.user.domain.UseType;
 import com.app.demo.user.domain.User;
+import com.app.demo.user.domain.UserInfo;
 import com.app.demo.user.domain.UserInfoRepository;
 import com.app.demo.user.domain.UserRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -99,5 +101,22 @@ class LoginCompletionTest {
 		@Override
 		public void rollback(TransactionStatus status) {
 		}
+	}
+
+	@Test
+	@DisplayName("완료 응답의 biometricEnrolled 는 기기 등록을 반영한 뒤의 생체 키 등록 여부다")
+	void reportsBiometricEnrollment() {
+		given(infos.find(USER_ID)).willReturn(Optional.of(UserInfo.with().userId(USER_ID).bioPublicKey("pk").create()));
+
+		assertThat(completion.complete(user, 1, DEVICE, DeviceState.MATCH).session().isBiometricEnrolled()).isTrue();
+		InOrder order = inOrder(infos);
+		order.verify(infos).registerDevice(USER_ID, DEVICE, null);
+		order.verify(infos).find(USER_ID);
+	}
+
+	@Test
+	@DisplayName("생체 키가 없으면 biometricEnrolled=false")
+	void reportsNoBiometric() {
+		assertThat(completion.completeVerified(user, DEVICE).session().isBiometricEnrolled()).isFalse();
 	}
 }

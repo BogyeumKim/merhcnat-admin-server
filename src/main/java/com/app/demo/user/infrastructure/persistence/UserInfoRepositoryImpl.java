@@ -18,6 +18,10 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 class UserInfoRepositoryImpl implements UserInfoRepository {
 
+	/** 로그인 유형이 MESSAGE(1, 기존 MMS SMS 2 포함)인 사용자만 (생체 키 등록 조건). 상수 SQL 이고 값 바인딩 없음 */
+	private static final String MESSAGE_LOGIN_TYPE =
+			"EXISTS (SELECT 1 FROM `user` u WHERE u.user_id = user_info.user_id AND u.login_type IN (1, 2))";
+
 	private final UserInfoMapper mapper;
 
 	@Override
@@ -116,8 +120,8 @@ class UserInfoRepositoryImpl implements UserInfoRepository {
 		UserInfoEntity current = mapper.selectById(userId);
 		boolean same = current != null && d.getDeviceId().equals(current.getDeviceId());
 		if (!same) {
-			// ① 이 기기를 쓰던 다른 사용자의 기기 정보 비우기 (이전 계정으로 오발송 방지)
-			mapper.update(null, Wrappers.lambdaUpdate(UserInfoEntity.class)
+			// ① 이 기기를 쓰던 다른 사용자의 기기 정보·생체 키 비우기 (이전 계정으로 오발송·생체 로그인 방지)
+			mapper.update(null, clearBio(Wrappers.lambdaUpdate(UserInfoEntity.class))
 					.eq(UserInfoEntity::getDeviceId, d.getDeviceId()).ne(UserInfoEntity::getUserId, userId)
 					.set(UserInfoEntity::getDeviceId, null).set(UserInfoEntity::getDevicePlatform, null)
 					.set(UserInfoEntity::getOsVersion, null).set(UserInfoEntity::getDeviceModel, null)
@@ -132,6 +136,7 @@ class UserInfoRepositoryImpl implements UserInfoRepository {
 				.set(UserInfoEntity::getAppVersion, d.getAppVersion());
 		if (!same) {
 			w.set(UserInfoEntity::getExpoPushToken, null).set(UserInfoEntity::getExpoPushTokenUpdatedAt, null);
+			clearBio(w); // 생체 키는 기기에 묶여 있으므로 다른 기기로 바뀌면 지운다(같은 기기는 비밀키를 다시 발급해도 유지)
 		}
 		if (deviceSecretHash != null || !same) {
 			w.set(UserInfoEntity::getDeviceSecretHash, deviceSecretHash); // 새 비밀키로 교체, 다른 기기로 바뀌었는데 새 키가 없으면 비움
@@ -162,6 +167,35 @@ class UserInfoRepositoryImpl implements UserInfoRepository {
 		return mapper.update(null, w) == 1; // MySQL 은 바뀐 값이 없어도 조건에 맞은 행 수를 돌려준다(이미 비어 있어도 1)
 	}
 
+	@Override
+	public boolean enrollBiometric(String userId, String deviceId, String deviceSecretHash, BiometricKeyRecord key, LocalDateTime now) {
+		LambdaUpdateWrapper<UserInfoEntity> w = byUser(userId)
+				.eq(UserInfoEntity::getDeviceId, deviceId)
+				.eq(UserInfoEntity::getDeviceSecretHash, deviceSecretHash)
+				.apply(MESSAGE_LOGIN_TYPE)
+				.set(UserInfoEntity::getBioKeyId, key.keyId()).set(UserInfoEntity::getBioPublicKey, key.publicKey())
+				.set(UserInfoEntity::getBioPlatform, key.platform()).set(UserInfoEntity::getBioRegisteredAt, now)
+				.set(UserInfoEntity::getBioLastUsedAt, null);
+		return mapper.update(null, w) == 1;
+	}
+
+	@Override
+	public void clearBiometric(String userId) {
+		mapper.update(null, clearBio(byUser(userId)));
+	}
+
+	@Override
+	public void markBiometricUsed(String userId, LocalDateTime at) {
+		mapper.update(null, byUser(userId).set(UserInfoEntity::getBioLastUsedAt, at));
+	}
+
+	/** 생체 키 컬럼을 모두 비우는 SET 절을 덧붙인다 */
+	private static LambdaUpdateWrapper<UserInfoEntity> clearBio(LambdaUpdateWrapper<UserInfoEntity> w) {
+		return w.set(UserInfoEntity::getBioKeyId, null).set(UserInfoEntity::getBioPublicKey, null)
+				.set(UserInfoEntity::getBioPlatform, null).set(UserInfoEntity::getBioRegisteredAt, null)
+				.set(UserInfoEntity::getBioLastUsedAt, null);
+	}
+
 	/** 이 사용자 행을 고치는 UPDATE 조건 */
 	private static LambdaUpdateWrapper<UserInfoEntity> byUser(String userId) {
 		return Wrappers.lambdaUpdate(UserInfoEntity.class).eq(UserInfoEntity::getUserId, userId);
@@ -174,6 +208,7 @@ class UserInfoRepositoryImpl implements UserInfoRepository {
 				.userId(e.getUserId())
 				.deviceId(e.getDeviceId())
 				.deviceSecretHash(e.getDeviceSecretHash())
+				.bioPublicKey(e.getBioPublicKey())
 				.lastTotpStep(e.getLastTotpStep())
 				.mfaJti(e.getMfaJti())
 				.mfaExpiresAt(e.getMfaExpiresAt())
