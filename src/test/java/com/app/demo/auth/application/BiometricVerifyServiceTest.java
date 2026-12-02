@@ -13,6 +13,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.app.demo.auth.config.AuthProperties;
+import com.app.demo.auth.domain.BiometricKey;
 import com.app.demo.auth.domain.BiometricPurpose;
 import com.app.demo.auth.domain.BiometricTestKeys;
 import com.app.demo.auth.domain.ChallengeClaims;
@@ -22,7 +23,6 @@ import com.app.demo.global.exception.BusinessException;
 import com.app.demo.global.exception.ErrorCode;
 import com.app.demo.global.security.Sha256;
 import com.app.demo.user.domain.DeviceInfo;
-import com.app.demo.user.domain.DeviceState;
 import com.app.demo.user.domain.PasswordChangeReason;
 import com.app.demo.user.domain.UseType;
 import com.app.demo.user.domain.User;
@@ -76,7 +76,8 @@ class BiometricVerifyServiceTest {
 	void setUp() {
 		givenChallenge(user(1, 0, now.minusDays(1)), enrolledInfo());
 		given(users.reserveAttempt(eq(USER_ID), anyInt())).willReturn(true);
-		given(completion.complete(any(), anyInt(), any(), any())).willReturn(completed);
+		given(completion.complete(any(), any())).willReturn(completed);
+		given(infos.markBiometricUsed(any(), any(), any(), any(), any())).willReturn(true);
 	}
 
 	@Test
@@ -87,11 +88,22 @@ class BiometricVerifyServiceTest {
 		LoginStep step = service.verify(command(challenge.getChallengeId(), validJws(challenge), DEVICE_SECRET));
 
 		assertThat(step).isSameAs(completed);
-		verify(completion).complete(any(), eq(1), eq(DEVICE), eq(DeviceState.MATCH));
+		verify(completion).complete(any(), eq(DEVICE));
 		verify(completion, never()).completeVerified(any(), any());
 		verify(challenges).consume(any());
-		verify(infos).markBiometricUsed(USER_ID, now);
+		verify(infos).markBiometricUsed(USER_ID, DEVICE_ID, Sha256.hex(DEVICE_SECRET), keyId(), now);
 		verify(users).refundAttempt(USER_ID);
+	}
+
+	@Test
+	@DisplayName("서명이 맞아도 그 사이 키가 해제·교체·기기 변경됐으면(조건부 UPDATE 0건) 401 BIOMETRIC_INVALID, 횟수 불변·MFA 챌린지 유지(OTP 폴백)")
+	void keyRemovedDuringVerifyRejected() {
+		given(infos.markBiometricUsed(any(), any(), any(), any(), any())).willReturn(false);
+
+		assertInvalid(() -> verifyFresh(DEVICE_SECRET));
+		verify(users).refundAttempt(USER_ID);
+		verify(challenges, never()).consume(any());
+		verifyNoInteractions(completion);
 	}
 
 	@Test
@@ -108,9 +120,9 @@ class BiometricVerifyServiceTest {
 	@DisplayName("다른 로그인 시도·다른 사용자·다른 기기·등록용 챌린지·없는 챌린지는 401 BIOMETRIC_INVALID, 횟수 불변·MFA 챌린지 유지")
 	void foreignChallengeRejected() {
 		BiometricChallengeResult otherAttempt = issue("older-jti");
-		BiometricChallengeResult otherUser = biometricChallenges.issue(BiometricPurpose.LOGIN, Sha256.hex(DEVICE_ID), "other_user", MFA_JTI);
-		BiometricChallengeResult otherDevice = biometricChallenges.issue(BiometricPurpose.LOGIN, Sha256.hex("device-2"), USER_ID, MFA_JTI);
-		BiometricChallengeResult enroll = biometricChallenges.issue(BiometricPurpose.ENROLL, Sha256.hex(DEVICE_ID), USER_ID, MFA_JTI);
+		BiometricChallengeResult otherUser = biometricChallenges.issue(BiometricPurpose.LOGIN, Sha256.hex(DEVICE_ID), "other_user", MFA_JTI, null);
+		BiometricChallengeResult otherDevice = biometricChallenges.issue(BiometricPurpose.LOGIN, Sha256.hex("device-2"), USER_ID, MFA_JTI, null);
+		BiometricChallengeResult enroll = biometricChallenges.issue(BiometricPurpose.ENROLL, Sha256.hex(DEVICE_ID), USER_ID, MFA_JTI, null);
 
 		for (BiometricChallengeResult foreign : List.of(otherAttempt, otherUser, otherDevice, enroll)) {
 			assertInvalid(() -> service.verify(command(foreign.getChallengeId(), validJws(foreign), DEVICE_SECRET)));
@@ -195,6 +207,7 @@ class BiometricVerifyServiceTest {
 
 		assertThat(verifyFresh(DEVICE_SECRET)).isInstanceOf(LoginStep.PasswordChangeRequired.class);
 		verify(challenges).consume(any());
+		verify(infos).markBiometricUsed(USER_ID, DEVICE_ID, Sha256.hex(DEVICE_SECRET), keyId(), now);
 		verifyNoInteractions(completion);
 	}
 
@@ -203,8 +216,12 @@ class BiometricVerifyServiceTest {
 		return service.verify(command(challenge.getChallengeId(), validJws(challenge), deviceSecret));
 	}
 
+	private String keyId() {
+		return BiometricKey.parse(BiometricTestKeys.publicKey(pair)).keyId();
+	}
+
 	private BiometricChallengeResult issue(String mfaJti) {
-		return biometricChallenges.issue(BiometricPurpose.LOGIN, Sha256.hex(DEVICE_ID), USER_ID, mfaJti);
+		return biometricChallenges.issue(BiometricPurpose.LOGIN, Sha256.hex(DEVICE_ID), USER_ID, mfaJti, null);
 	}
 
 	private String validJws(BiometricChallengeResult challenge) {

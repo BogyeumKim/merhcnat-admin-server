@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -33,6 +34,7 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -60,7 +62,7 @@ class BiometricEnrollServiceTest {
 		given(infos.find(USER_ID)).willReturn(Optional.of(
 				UserInfo.with().userId(USER_ID).deviceId(DEVICE_ID).deviceSecretHash(Sha256.hex(DEVICE_SECRET)).create()));
 		given(users.findById(USER_ID)).willReturn(Optional.of(user(1)));
-		given(infos.enrollBiometric(any(), any(), any(), any(), any())).willReturn(true);
+		given(infos.enrollBiometric(any(), any(), any(), any(), any(), any())).willReturn(true);
 	}
 
 	@Test
@@ -72,7 +74,7 @@ class BiometricEnrollServiceTest {
 
 		String expectedKeyId = BiometricKey.parse(BiometricTestKeys.publicKey(pair)).keyId();
 		assertThat(keyId).isEqualTo(expectedKeyId);
-		verify(infos).enrollBiometric(eq(USER_ID), eq(DEVICE_ID), eq(Sha256.hex(DEVICE_SECRET)),
+		verify(infos).enrollBiometric(eq(USER_ID), eq(DEVICE_ID), eq(Sha256.hex(DEVICE_SECRET)), isNull(),
 				eq(new BiometricKeyRecord(expectedKeyId, BiometricTestKeys.publicKey(pair), "ANDROID")),
 				eq(LocalDateTime.now(clock)));
 	}
@@ -81,7 +83,7 @@ class BiometricEnrollServiceTest {
 	@DisplayName("다른 세션(jti)·다른 용도·이미 쓴 챌린지는 400 BIOMETRIC_CHALLENGE_INVALID")
 	void foreignChallengeRejected() {
 		BiometricChallengeResult otherSession = service.issueEnrollChallenge(authUser("jti-old"));
-		BiometricChallengeResult login = challenges.issue(BiometricPurpose.LOGIN, Sha256.hex(DEVICE_ID), null, null);
+		BiometricChallengeResult login = challenges.issue(BiometricPurpose.LOGIN, Sha256.hex(DEVICE_ID), null, null, null);
 		BiometricChallengeResult used = service.issueEnrollChallenge(auth);
 		service.enroll(auth, command(used, BiometricTestKeys.jws(pair, used.getClaims(), clock.instant())));
 
@@ -102,7 +104,7 @@ class BiometricEnrollServiceTest {
 				.deviceSecret("wrong").platform("ANDROID").create();
 
 		assertError(() -> service.enroll(auth, cmd), UserErrorCode.DEVICE_NOT_VERIFIED);
-		verify(infos, never()).enrollBiometric(any(), any(), any(), any(), any());
+		verify(infos, never()).enrollBiometric(any(), any(), any(), any(), any(), any());
 	}
 
 	@Test
@@ -125,9 +127,37 @@ class BiometricEnrollServiceTest {
 	}
 
 	@Test
+	@DisplayName("챌린지 발급 뒤 키가 해제됐으면(발급 때 키 ID 와 다름) 400 BIOMETRIC_CHALLENGE_INVALID, 저장하지 않는다")
+	void keyRemovedAfterChallengeRejected() {
+		givenInfo("old-key-id");
+		BiometricChallengeResult challenge = service.issueEnrollChallenge(auth);
+		givenInfo(null); // DELETE /api/users/me/biometric
+
+		assertError(() -> service.enroll(auth, command(challenge, BiometricTestKeys.jws(pair, challenge.getClaims(), clock.instant()))),
+				AuthErrorCode.BIOMETRIC_CHALLENGE_INVALID);
+		verify(infos, never()).enrollBiometric(any(), any(), any(), any(), any(), any());
+	}
+
+	@Test
+	@DisplayName("재등록은 발급 때 키 ID 를 조건으로 저장한다(그 사이 해제와 겹치면 UPDATE 0건)")
+	void reEnrollUsesKeyIdCondition() {
+		givenInfo("old-key-id");
+		BiometricChallengeResult challenge = service.issueEnrollChallenge(auth);
+
+		service.enroll(auth, command(challenge, BiometricTestKeys.jws(pair, challenge.getClaims(), clock.instant())));
+
+		verify(infos).enrollBiometric(eq(USER_ID), eq(DEVICE_ID), eq(Sha256.hex(DEVICE_SECRET)), eq("old-key-id"), any(), any());
+	}
+
+	private void givenInfo(@Nullable String bioKeyId) {
+		given(infos.find(USER_ID)).willReturn(Optional.of(UserInfo.with().userId(USER_ID).deviceId(DEVICE_ID)
+				.deviceSecretHash(Sha256.hex(DEVICE_SECRET)).bioKeyId(bioKeyId).bioPublicKey(bioKeyId == null ? null : "pk").create()));
+	}
+
+	@Test
 	@DisplayName("확인한 뒤 기기가 바뀌어 조건부 UPDATE 가 0건이면 400 DEVICE_NOT_FOUND")
 	void deviceChangedDuringEnroll() {
-		given(infos.enrollBiometric(any(), any(), any(), any(), any())).willReturn(false);
+		given(infos.enrollBiometric(any(), any(), any(), any(), any(), any())).willReturn(false);
 		BiometricChallengeResult challenge = service.issueEnrollChallenge(auth);
 
 		assertError(() -> service.enroll(auth, command(challenge, BiometricTestKeys.jws(pair, challenge.getClaims(), clock.instant()))),

@@ -20,13 +20,16 @@ public class AuthAuditContext {
 	static final String RESULT = AuthAuditContext.class.getName() + ".result";
 	static final String INTEGRITY = AuthAuditContext.class.getName() + ".integrity";
 	static final String ATTEMPT = AuthAuditContext.class.getName() + ".attempt";
+	static final String REASON = AuthAuditContext.class.getName() + ".reason";
+	static final String KEY = AuthAuditContext.class.getName() + ".key";
+	static final String PLATFORM = AuthAuditContext.class.getName() + ".platform";
 
 	/** 로그인 시도 ID 의 MDC 키. 운영 JSON 로그(ECS)에서는 그 요청의 모든 로그 줄에 필드로 붙는다 */
 	public static final String ATTEMPT_MDC_KEY = "loginAttempt";
 
 	private static final int DEVICE_HASH_PREFIX = 8;
 	private static final int ATTEMPT_HASH_PREFIX = 12;
-
+	private static final int KEY_ID_PREFIX = 8;
 
 	/** 요청 주체: 마스킹한 아이디와 기기 ID 해시 앞 8자 */
 	public void subject(String maskedUserId, @Nullable String deviceIdHash) {
@@ -44,6 +47,22 @@ public class AuthAuditContext {
 	/** 기기 무결성 검증 결과 (PASSED / FAILED / MISSING / UNVERIFIED). 토큰·nonce 값은 남기지 않는다 */
 	public void integrity(String verdict) {
 		put(INTEGRITY, verdict);
+	}
+
+	/**
+	 * 응답에는 드러내지 않는 내부 실패 사유. 응답 code 를 하나로 합친 실패(예: 생체 BIOMETRIC_INVALID)를 감사 로그에서 나눠 보기 위해 쓴다
+	 * (예: 기기 비밀키 불일치와 서명 불일치(의심 신호) 구분). 비밀 값은 넣지 않는다.
+	 */
+	public void reason(String reason) {
+		put(REASON, reason);
+	}
+
+	/** 생체 키 ID(공개키 SHA-256 hex) 앞 8자와 플랫폼(IOS / ANDROID, 모르면 생략). 공개키·서명 값은 남기지 않는다 */
+	public void biometricKey(String keyId, @Nullable String platform) {
+		put(KEY, keyId.substring(0, Math.min(KEY_ID_PREFIX, keyId.length())));
+		if (platform != null) {
+			put(PLATFORM, platform);
+		}
 	}
 
 	/**

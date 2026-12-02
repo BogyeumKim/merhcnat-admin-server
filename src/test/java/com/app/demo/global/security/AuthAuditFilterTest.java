@@ -105,6 +105,29 @@ class AuthAuditFilterTest {
 		assertThat(audit.list.getFirst().getFormattedMessage()).contains("att=-");
 	}
 
+	@Test
+	@DisplayName("생체 실패 사유·키 ID 앞 8자·플랫폼은 기록됐을 때만 평문·key-value 로 붙는다")
+	void biometricFieldsOnlyWhenRecorded() throws Exception {
+		MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/users/me/biometric");
+		RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+		String keyId = "9c0d71ab" + "e".repeat(56);
+
+		filter.doFilter(request, new MockHttpServletResponse(), chain(() -> {
+			AuthAuditContext.biometricKey(keyId, "ANDROID");
+			AuthAuditContext.reason("SIGNATURE_INVALID");
+		}));
+		filter.doFilter(otpVerifyRequest(), new MockHttpServletResponse(), chain(() -> { }));
+
+		ILoggingEvent bio = audit.list.getFirst();
+		assertThat(bio.getFormattedMessage()).contains("event=BIO_ENROLL", "reason=SIGNATURE_INVALID", "key=9c0d71ab ", "platform=ANDROID")
+				.doesNotContain(keyId);
+		assertThat(bio.getKeyValuePairs()).anySatisfy(kv -> {
+			assertThat(kv.key).isEqualTo("audit.reason");
+			assertThat(kv.value).isEqualTo("SIGNATURE_INVALID");
+		});
+		assertThat(audit.list.get(1).getFormattedMessage()).doesNotContain("reason=", "key=", "platform=");
+	}
+
 	/** 감사 대상 경로(otp/verify) 요청 + 요청 속성 바인딩(실제 서버에서는 DispatcherServlet·RequestContextFilter 가 한다) */
 	private static MockHttpServletRequest otpVerifyRequest() {
 		MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/auth/otp/verify");

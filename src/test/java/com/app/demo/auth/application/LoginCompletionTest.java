@@ -76,11 +76,23 @@ class LoginCompletionTest {
 	@Test
 	@DisplayName("신뢰 기기로 바로 완료하면 기존 기기 비밀키를 유지한다(새로 발급하지 않음)")
 	void trustedKeepsDeviceSecret() {
-		LoginStep.Completed completed = completion.complete(user, 1, DEVICE, DeviceState.MATCH);
+		LoginStep.Completed completed = completion.complete(user, DEVICE);
 
 		assertThat(completed.session().getDeviceSecret()).isNull();
 		assertThat(completed.accessToken()).isEqualTo("access");
 		inOrder(infos).verify(infos).registerDevice(eq(USER_ID), eq(DEVICE), isNull());
+	}
+
+	@Test
+	@DisplayName("생체로 완료해도 응답 loginType 은 OTP 경로처럼 DB 원래 코드다(기존 MMS SMS 2 는 2, MATCH)")
+	void biometricCompletionKeepsLegacyLoginTypeCode() {
+		User legacySms = User.with().userId(USER_ID).loginTypeCode(2).userType(1).oldPasswords(List.of())
+				.useType(UseType.ACTIVE).create();
+
+		LoginStep.Completed completed = completion.complete(legacySms, DEVICE);
+
+		assertThat(completed.session().getLoginType()).isEqualTo(2);
+		assertThat(completed.session().getDeviceState()).isEqualTo(DeviceState.MATCH);
 	}
 
 	/** 커밋 횟수만 세는 테스트용 트랜잭션 매니저 */
@@ -108,7 +120,7 @@ class LoginCompletionTest {
 	void reportsBiometricEnrollment() {
 		given(infos.find(USER_ID)).willReturn(Optional.of(UserInfo.with().userId(USER_ID).bioPublicKey("pk").create()));
 
-		assertThat(completion.complete(user, 1, DEVICE, DeviceState.MATCH).session().isBiometricEnrolled()).isTrue();
+		assertThat(completion.complete(user, DEVICE).session().isBiometricEnrolled()).isTrue();
 		InOrder order = inOrder(infos);
 		order.verify(infos).registerDevice(USER_ID, DEVICE, null);
 		order.verify(infos).find(USER_ID);

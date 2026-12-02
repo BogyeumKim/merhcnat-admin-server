@@ -111,7 +111,7 @@ public class LoginService {
 			return null;
 		}
 		String deviceIdHash = Sha256.hex(device.getDeviceId());
-		return biometricChallenges.issue(BiometricPurpose.LOGIN, deviceIdHash, user.getUserId(), mfaJti);
+		return biometricChallenges.issue(BiometricPurpose.LOGIN, deviceIdHash, user.getUserId(), mfaJti, null);
 	}
 
 	/** 수단별 마스킹된 수신처 */

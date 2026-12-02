@@ -41,9 +41,9 @@ class LoginCompletion {
 	private final Clock clock;
 
 	/** 생체 2단계 인증으로 완료(기기 비밀키로 확인된 등록 기기). 기기 비밀키는 그대로 유지한다. */
-	LoginStep.Completed complete(User user, int loginType, DeviceInfo device, DeviceState state) {
+	LoginStep.Completed complete(User user, DeviceInfo device) {
 		String accessToken = finish(user, device, null);
-		SessionResult session = session(user, loginType, state, null);
+		SessionResult session = session(user, user.getLoginTypeCode(), DeviceState.MATCH, null);
 		return new LoginStep.Completed(session, accessToken);
 	}
 

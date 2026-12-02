@@ -8,6 +8,7 @@ import com.app.demo.auth.exception.AuthErrorCode;
 import com.app.demo.global.exception.BusinessException;
 import com.app.demo.global.exception.CommonErrorCode;
 import com.app.demo.global.exception.ErrorCode;
+import com.app.demo.global.security.AuthAuditContext;
 import com.app.demo.global.security.AuthUser;
 import com.app.demo.global.security.Sha256;
 import com.app.demo.user.domain.LoginType;
@@ -40,10 +41,14 @@ public class BiometricEnrollService {
 	private final BiometricSignatureVerifier signatures;
 	private final Clock clock;
 
-	/** 등록 챌린지 발급. 이 세션(jti)·이 기기(토큰의 기기 해시)에서만 쓸 수 있다 */
+	/**
+	 * 등록 챌린지 발급. 이 세션(jti)·이 기기(토큰의 기기 해시)에서만 쓸 수 있다.
+	 * 지금 등록된 키 ID 를 챌린지에 담아, 발급 뒤 해제·재등록이 있었으면 이 챌린지로는 저장하지 않는다.
+	 */
 	public BiometricChallengeResult issueEnrollChallenge(AuthUser auth) {
 		String deviceIdHash = tokenDeviceIdHash(auth);
-		return challenges.issue(BiometricPurpose.ENROLL, deviceIdHash, auth.getUserId(), auth.getJti());
+		String enrolledKeyId = infos.find(auth.getUserId()).map(UserInfo::getBioKeyId).orElse(null);
+		return challenges.issue(BiometricPurpose.ENROLL, deviceIdHash, auth.getUserId(), auth.getJti(), enrolledKeyId);
 	}
 
 	/**
@@ -64,6 +69,9 @@ public class BiometricEnrollService {
 			throw new BusinessException(deviceRejection.orElseThrow());
 		}
 		String deviceId = Objects.requireNonNull(info.getDeviceId()); // checkRegisteredDevice 가 등록 기기 없음을 거절했다
+		if (!Objects.equals(info.getBioKeyId(), challenge.enrolledKeyId())) {
+			throw new BusinessException(AuthErrorCode.BIOMETRIC_CHALLENGE_INVALID); // 챌린지 발급 뒤 해제·재등록됨 → 다시 요청
+		}
 
 		// ── [3단계] 계정: 로그인 유형 MESSAGE 만(TOTP 는 매번 OTP 라 생체 로그인 대상이 아님) ──
 		User user = users.findById(auth.getUserId()).orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHORIZED));
@@ -73,15 +81,18 @@ public class BiometricEnrollService {
 
 		// ── [4단계] 키: P-256 공개키 + 그 키로 챌린지 클레임을 JWS(ES256) 서명했는지(키 보유 증명) ──
 		BiometricKey key = BiometricKey.parse(cmd.getPublicKey());
+		AuthAuditContext.biometricKey(key.keyId(), cmd.getPlatform());
 		if (!signatures.verifies(key, cmd.getJws(), challenges.claimsOf(challenge))) {
 			throw new BusinessException(AuthErrorCode.BIOMETRIC_KEY_INVALID);
 		}
 
-		// ── [5단계] 저장: 확인한 기기·비밀키·로그인 유형이 그대로일 때만(조건부 UPDATE 한 문장) ──
+		// ── [5단계] 저장: 확인한 기기·비밀키·로그인 유형·챌린지 발급 때 키 ID 가 그대로일 때만(조건부 UPDATE 한 문장) ──
+		// 남는 한계: 발급 때 키가 없었고(null) 그 사이 다른 등록 → 해제로 다시 null 이 되면 같은 값으로 보여 저장된다
+		// (같은 세션·챌린지 유효시간 안의 앱 자신의 요청 순서 문제라 허용한다).
 		BiometricKeyRecord record = new BiometricKeyRecord(key.keyId(), key.encodedBase64Url(), cmd.getPlatform());
 		String deviceSecretHash = Sha256.hex(cmd.getDeviceSecret());
-		if (!infos.enrollBiometric(auth.getUserId(), deviceId, deviceSecretHash, record, LocalDateTime.now(clock))) {
-			throw new BusinessException(UserErrorCode.DEVICE_NOT_FOUND); // 확인한 뒤 기기가 바뀌었거나 비밀키가 다시 발급됨
+		if (!infos.enrollBiometric(auth.getUserId(), deviceId, deviceSecretHash, challenge.enrolledKeyId(), record, LocalDateTime.now(clock))) {
+			throw new BusinessException(UserErrorCode.DEVICE_NOT_FOUND); // 확인한 직후 기기가 바뀌었거나 비밀키 재발급·키 해제가 겹침
 		}
 		return record.keyId();
 	}

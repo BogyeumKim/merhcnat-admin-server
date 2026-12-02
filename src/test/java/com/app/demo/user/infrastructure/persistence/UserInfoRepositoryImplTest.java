@@ -61,24 +61,24 @@ class UserInfoRepositoryImplTest {
 	void enrollBiometricIsConditional() {
 		infos.registerDevice(USER_ID, BIO_DEVICE, "secret-hash-1");
 
-		assertThat(infos.enrollBiometric(USER_ID, "zz-other-device", "secret-hash-1", BIO_KEY, NOW)).isFalse();
-		assertThat(infos.enrollBiometric(USER_ID, BIO_DEVICE.getDeviceId(), "secret-hash-old", BIO_KEY, NOW)).isFalse();
+		assertThat(infos.enrollBiometric(USER_ID, "zz-other-device", "secret-hash-1", null, BIO_KEY, NOW)).isFalse();
+		assertThat(infos.enrollBiometric(USER_ID, BIO_DEVICE.getDeviceId(), "secret-hash-old", null, BIO_KEY, NOW)).isFalse();
 		assertThat(infos.findOrCreate(USER_ID).hasBiometricKey()).isFalse();
 
-		assertThat(infos.enrollBiometric(USER_ID, BIO_DEVICE.getDeviceId(), "secret-hash-1", BIO_KEY, NOW)).isTrue();
+		assertThat(infos.enrollBiometric(USER_ID, BIO_DEVICE.getDeviceId(), "secret-hash-1", null, BIO_KEY, NOW)).isTrue();
 		assertThat(infos.findOrCreate(USER_ID).getBioPublicKey()).isEqualTo("pk");
 
 		UserEntity totp = userMapper.selectById(USER_ID);
 		totp.setLoginType(0);
 		userMapper.updateById(totp);
-		assertThat(infos.enrollBiometric(USER_ID, BIO_DEVICE.getDeviceId(), "secret-hash-1", BIO_KEY, NOW)).isFalse();
+		assertThat(infos.enrollBiometric(USER_ID, BIO_DEVICE.getDeviceId(), "secret-hash-1", BIO_KEY.keyId(), BIO_KEY, NOW)).isFalse();
 	}
 
 	@Test
 	@DisplayName("같은 기기로 다시 로그인(OTP 재통과로 비밀키 재발급 포함)하면 생체 키 유지, 다른 기기로 바뀌면 지운다")
 	void registerDeviceKeepsBioOnSameDeviceOnly() {
 		infos.registerDevice(USER_ID, BIO_DEVICE, "secret-hash-1");
-		infos.enrollBiometric(USER_ID, BIO_DEVICE.getDeviceId(), "secret-hash-1", BIO_KEY, NOW);
+		infos.enrollBiometric(USER_ID, BIO_DEVICE.getDeviceId(), "secret-hash-1", null, BIO_KEY, NOW);
 
 		infos.registerDevice(USER_ID, BIO_DEVICE, null);
 		infos.registerDevice(USER_ID, BIO_DEVICE, "secret-hash-2");
@@ -93,7 +93,7 @@ class UserInfoRepositoryImplTest {
 	void deviceTakeoverClearsPreviousOwnerBio() {
 		insertUser(OTHER_USER_ID, 1);
 		infos.registerDevice(USER_ID, BIO_DEVICE, "secret-hash-1");
-		infos.enrollBiometric(USER_ID, BIO_DEVICE.getDeviceId(), "secret-hash-1", BIO_KEY, NOW);
+		infos.enrollBiometric(USER_ID, BIO_DEVICE.getDeviceId(), "secret-hash-1", null, BIO_KEY, NOW);
 
 		infos.registerDevice(OTHER_USER_ID, BIO_DEVICE, "secret-hash-x");
 
@@ -104,10 +104,41 @@ class UserInfoRepositoryImplTest {
 	}
 
 	@Test
+	@DisplayName("생체 키 저장은 챌린지 발급 때 키 ID 가 그대로일 때만: 그 사이 해제됐으면 늦게 온 등록이 되살리지 않는다")
+	void enrollBiometricComparesKeyIdAtChallenge() {
+		infos.registerDevice(USER_ID, BIO_DEVICE, "secret-hash-1");
+		infos.enrollBiometric(USER_ID, BIO_DEVICE.getDeviceId(), "secret-hash-1", null, BIO_KEY, NOW);
+		infos.clearBiometric(USER_ID);
+
+		BiometricKeyRecord newKey = new BiometricKeyRecord("b".repeat(64), "pk2", "ANDROID");
+		assertThat(infos.enrollBiometric(USER_ID, BIO_DEVICE.getDeviceId(), "secret-hash-1", BIO_KEY.keyId(), newKey, NOW)).isFalse();
+		assertThat(infos.findOrCreate(USER_ID).hasBiometricKey()).isFalse();
+
+		assertThat(infos.enrollBiometric(USER_ID, BIO_DEVICE.getDeviceId(), "secret-hash-1", null, newKey, NOW)).isTrue();
+		assertThat(infos.enrollBiometric(USER_ID, BIO_DEVICE.getDeviceId(), "secret-hash-1", newKey.keyId(), BIO_KEY, NOW)).isTrue();
+		assertThat(infos.findOrCreate(USER_ID).getBioKeyId()).isEqualTo(BIO_KEY.keyId());
+	}
+
+	@Test
+	@DisplayName("생체 사용 기록은 그 키·기기·비밀키 해시가 그대로일 때만(해제·다른 키·다른 비밀키면 false)")
+	void markBiometricUsedIsConditional() {
+		infos.registerDevice(USER_ID, BIO_DEVICE, "secret-hash-1");
+		infos.enrollBiometric(USER_ID, BIO_DEVICE.getDeviceId(), "secret-hash-1", null, BIO_KEY, NOW);
+		String deviceId = BIO_DEVICE.getDeviceId();
+
+		assertThat(infos.markBiometricUsed(USER_ID, deviceId, "secret-hash-1", "c".repeat(64), NOW)).isFalse();
+		assertThat(infos.markBiometricUsed(USER_ID, deviceId, "secret-hash-old", BIO_KEY.keyId(), NOW)).isFalse();
+		assertThat(infos.markBiometricUsed(USER_ID, deviceId, "secret-hash-1", BIO_KEY.keyId(), NOW)).isTrue();
+
+		infos.clearBiometric(USER_ID);
+		assertThat(infos.markBiometricUsed(USER_ID, deviceId, "secret-hash-1", BIO_KEY.keyId(), NOW)).isFalse();
+	}
+
+	@Test
 	@DisplayName("생체 키 해제는 멱등")
 	void clearBiometricIsIdempotent() {
 		infos.registerDevice(USER_ID, BIO_DEVICE, "secret-hash-1");
-		infos.enrollBiometric(USER_ID, BIO_DEVICE.getDeviceId(), "secret-hash-1", BIO_KEY, NOW);
+		infos.enrollBiometric(USER_ID, BIO_DEVICE.getDeviceId(), "secret-hash-1", null, BIO_KEY, NOW);
 
 		infos.clearBiometric(USER_ID);
 		infos.clearBiometric(USER_ID);

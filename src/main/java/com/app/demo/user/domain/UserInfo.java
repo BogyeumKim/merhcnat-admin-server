@@ -28,6 +28,9 @@ public class UserInfo {
 	/** 생체 로그인 공개키(EC P-256 SPKI base64url). 등록 기기에 묶이며 기기가 바뀌면 비워진다. 없으면 생체 로그인 미등록 */
 	private final @Nullable String bioPublicKey;
 
+	/** 생체 로그인 키 ID(공개키 SPKI 의 SHA-256 hex). 등록·해제 사이에 바뀌었는지 비교하는 데 쓴다 */
+	private final @Nullable String bioKeyId;
+
 	/** 마지막 사용된 TOTP time-step (재사용 방지) */
 	private final @Nullable Long lastTotpStep;
 

@@ -70,17 +70,25 @@ public interface UserInfoRepository {
 	 * <ul>
 	 *   <li>등록 기기 ID 와 기기 비밀키 해시가 확인한 값 그대로</li>
 	 *   <li>user.login_type 이 MESSAGE(1·2)</li>
+	 *   <li>현재 생체 키 ID 가 등록 챌린지 발급 때 값 그대로(null 이면 미등록 그대로) — 그 사이 해제·재등록됐으면 늦게 온 등록이 되살리지 않는다</li>
 	 * </ul>
 	 *
+	 * @param expectedKeyId 등록 챌린지 발급 때의 생체 키 ID(없었으면 null)
 	 * @return 저장했으면 true, 조건이 어긋나면 false
 	 */
-	boolean enrollBiometric(String userId, String deviceId, String deviceSecretHash, BiometricKeyRecord key, LocalDateTime now);
+	boolean enrollBiometric(String userId, String deviceId, String deviceSecretHash, @Nullable String expectedKeyId,
+			BiometricKeyRecord key, LocalDateTime now);
 
 	/** 생체 로그인 키를 지운다(이미 없어도 성공) */
 	void clearBiometric(String userId);
 
-	/** 생체 로그인 성공 시각 기록 */
-	void markBiometricUsed(String userId, LocalDateTime at);
+	/**
+	 * 생체 인증에 쓴 키가 아직 이 기기에 등록돼 있을 때만 사용 시각을 기록한다(조건부 UPDATE 한 문장).
+	 * 서명 검증은 챌린지 확인 시점에 읽은 키로 하므로, 그 사이 해제·기기 변경·재등록이 있었으면 false 로 알 수 있다.
+	 *
+	 * @return 기록했으면 true, 기기·비밀키 해시·키 ID·MESSAGE 중 하나라도 어긋나면 false
+	 */
+	boolean markBiometricUsed(String userId, String deviceId, String deviceSecretHash, String keyId, LocalDateTime at);
 
 	/**
 	 * 저장할 생체 키 값.

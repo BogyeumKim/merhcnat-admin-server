@@ -168,12 +168,18 @@ class UserInfoRepositoryImpl implements UserInfoRepository {
 	}
 
 	@Override
-	public boolean enrollBiometric(String userId, String deviceId, String deviceSecretHash, BiometricKeyRecord key, LocalDateTime now) {
+	public boolean enrollBiometric(String userId, String deviceId, String deviceSecretHash, @Nullable String expectedKeyId,
+			BiometricKeyRecord key, LocalDateTime now) {
 		LambdaUpdateWrapper<UserInfoEntity> w = byUser(userId)
 				.eq(UserInfoEntity::getDeviceId, deviceId)
 				.eq(UserInfoEntity::getDeviceSecretHash, deviceSecretHash)
-				.apply(MESSAGE_LOGIN_TYPE)
-				.set(UserInfoEntity::getBioKeyId, key.keyId()).set(UserInfoEntity::getBioPublicKey, key.publicKey())
+				.apply(MESSAGE_LOGIN_TYPE);
+		if (expectedKeyId == null) {
+			w.isNull(UserInfoEntity::getBioKeyId);
+		} else {
+			w.eq(UserInfoEntity::getBioKeyId, expectedKeyId);
+		}
+		w.set(UserInfoEntity::getBioKeyId, key.keyId()).set(UserInfoEntity::getBioPublicKey, key.publicKey())
 				.set(UserInfoEntity::getBioPlatform, key.platform()).set(UserInfoEntity::getBioRegisteredAt, now)
 				.set(UserInfoEntity::getBioLastUsedAt, null);
 		return mapper.update(null, w) == 1;
@@ -185,8 +191,14 @@ class UserInfoRepositoryImpl implements UserInfoRepository {
 	}
 
 	@Override
-	public void markBiometricUsed(String userId, LocalDateTime at) {
-		mapper.update(null, byUser(userId).set(UserInfoEntity::getBioLastUsedAt, at));
+	public boolean markBiometricUsed(String userId, String deviceId, String deviceSecretHash, String keyId, LocalDateTime at) {
+		LambdaUpdateWrapper<UserInfoEntity> w = byUser(userId)
+				.eq(UserInfoEntity::getDeviceId, deviceId)
+				.eq(UserInfoEntity::getDeviceSecretHash, deviceSecretHash)
+				.eq(UserInfoEntity::getBioKeyId, keyId)
+				.apply(MESSAGE_LOGIN_TYPE)
+				.set(UserInfoEntity::getBioLastUsedAt, at);
+		return mapper.update(null, w) == 1;
 	}
 
 	/** 생체 키 컬럼을 모두 비우는 SET 절을 덧붙인다 */
@@ -209,6 +221,7 @@ class UserInfoRepositoryImpl implements UserInfoRepository {
 				.deviceId(e.getDeviceId())
 				.deviceSecretHash(e.getDeviceSecretHash())
 				.bioPublicKey(e.getBioPublicKey())
+				.bioKeyId(e.getBioKeyId())
 				.lastTotpStep(e.getLastTotpStep())
 				.mfaJti(e.getMfaJti())
 				.mfaExpiresAt(e.getMfaExpiresAt())

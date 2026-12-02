@@ -22,6 +22,8 @@ import org.springframework.web.util.UrlPathHelper;
 /**
  * 인증 감사 로그: 인증 관련 요청 1건당 결과를 {@code AUTH_AUDIT} 로거에 한 줄로 남긴다.
  * <pre>event=LOGIN result=MFA_REQUIRED status=200 user=mfa**ll att=5c1e0a9b7d22 ip=10.0.0.1 device=3fa2b1c9 integrity=UNVERIFIED</pre>
+ * 생체 이벤트는 기록된 경우에만 reason(내부 실패 사유)·key(생체 키 ID 앞 8자)·platform 을 덧붙인다.
+ * <pre>event=BIO_VERIFY result=BIOMETRIC_INVALID status=401 ... integrity=- reason=SIGNATURE_INVALID key=9c0d71ab</pre>
  * att(로그인 시도 ID)는 login → otp/send → otp/verify 를 하나로 묶는다({@link AuthAuditContext#loginAttempt}). 요청 단위 추적은
  * 로그 패턴의 traceId 로 한다.
  * 시각은 로그 패턴이 붙인다. 비밀번호·OTP·토큰·연락처·기기 비밀키는 절대 남기지 않는다.
@@ -77,7 +79,18 @@ public class AuthAuditFilter extends OncePerRequestFilter {
 		fields.put("ip", request.getRemoteAddr());
 		fields.put("device", attribute(request, AuthAuditContext.DEVICE));
 		fields.put("integrity", attribute(request, AuthAuditContext.INTEGRITY));
+		putIfRecorded(fields, request, "reason", AuthAuditContext.REASON);
+		putIfRecorded(fields, request, "key", AuthAuditContext.KEY);
+		putIfRecorded(fields, request, "platform", AuthAuditContext.PLATFORM);
 		return fields;
+	}
+
+	/** 일부 이벤트에만 있는 필드(생체 실패 사유·키 ID 앞자리·플랫폼)는 기록됐을 때만 붙인다 */
+	private static void putIfRecorded(Map<String, Object> fields, HttpServletRequest request, String field, String name) {
+		Object value = request.getAttribute(name);
+		if (value != null) {
+			fields.put(field, value);
+		}
 	}
 
 	/** 평문 메시지(event=LOGIN result=... ) + 같은 값의 key-value 필드로 한 줄을 남긴다 */
