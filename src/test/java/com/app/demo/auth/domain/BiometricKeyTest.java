@@ -12,7 +12,7 @@ import java.util.Base64;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** 생체 공개키: P-256 SPKI 만 받고, 서명은 SHA256withECDSA(DER) 로 확인한다 */
+/** 생체 공개키: P-256 SPKI 만 받는다(서명 검증은 NimbusBiometricSignatureVerifierTest) */
 class BiometricKeyTest {
 
 	private final KeyPair pair = BiometricTestKeys.p256();

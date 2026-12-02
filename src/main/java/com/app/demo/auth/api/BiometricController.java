@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 생체(기기 키 서명) 로그인 API. 지문·얼굴은 기기 밖으로 나오지 않고, 앱은 서버가 준 payload 를 생체 확인 뒤에만 쓸 수 있는 기기 키로 서명한다.
+ * 생체(기기 키 서명) 로그인 API. 지문·얼굴은 기기 밖으로 나오지 않고, 앱은 서버가 준 챌린지 클레임을 생체 확인 뒤에만 쓸 수 있는 기기 키로 서명(JWS ES256)한다.
  * <ul>
  *   <li>등록·해제({@code /api/users/me/biometric*}): Bearer 필요</li>
  *   <li>로그인({@code /api/auth/biometric/*}): Bearer 불필요, 성공 응답은 일반 로그인과 같은 step 응답</li>

@@ -5,7 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 
-/** 생체 키 등록 요청. 등록 챌린지 payload 를 새 키로 서명해 키를 가지고 있음을 증명한다 */
+/** 생체 키 등록 요청. 등록 챌린지 클레임을 새 키로 서명한 JWS 로 키를 가지고 있음을 증명한다 */
 @Getter
 @Builder(builderMethodName = "with", buildMethodName = "create")
 @AllArgsConstructor(access = AccessLevel.PRIVATE)

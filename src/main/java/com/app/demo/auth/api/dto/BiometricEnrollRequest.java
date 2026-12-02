@@ -11,7 +11,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.extern.jackson.Jacksonized;
 
-/** 생체 키 등록 요청(Bearer 필요). 등록 챌린지 payload 를 새 키로 서명해 보낸다 */
+/** 생체 키 등록 요청(Bearer 필요). 등록 챌린지 클레임을 새 키로 서명한 JWS 를 보낸다 */
 @Getter
 @Builder(builderMethodName = "with", buildMethodName = "create")
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
