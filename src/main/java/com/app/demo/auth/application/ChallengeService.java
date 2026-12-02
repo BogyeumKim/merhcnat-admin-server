@@ -43,9 +43,11 @@ class ChallengeService {
 	private final AccountLockService accountLock;
 	private final Clock clock;
 
-	String issueMfa(String userId, DeviceInfo device) {
+	/** MFA 챌린지 발급. jti 는 같은 로그인 시도에 묶을 값(생체 챌린지 등)에 쓴다 */
+	IssuedMfa issueMfa(String userId, DeviceInfo device) {
 		String jti = newJti(userId, otpProps.challengeTtlSeconds());
-		return tokens.createMfaToken(userId, jti, device, otpProps.challengeMaxSeconds());
+		String token = tokens.createMfaToken(userId, jti, device, otpProps.challengeMaxSeconds());
+		return new IssuedMfa(token, jti);
 	}
 
 	PasswordChangeChallenge issuePasswordChange(String userId, DeviceInfo device, PasswordChangeReason reason) {
@@ -112,5 +114,9 @@ class ChallengeService {
 	/** 서명 오류·만료·소진·더 새로운 로그인 발급 등은 모두 "처음부터 다시 로그인" 으로 안내한다. */
 	private static BusinessException expired() {
 		return new BusinessException(AuthErrorCode.CHALLENGE_EXPIRED);
+	}
+
+	/** 발급한 MFA 챌린지 토큰과 그 jti */
+	record IssuedMfa(String token, String jti) {
 	}
 }

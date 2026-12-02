@@ -11,7 +11,7 @@ import org.jspecify.annotations.Nullable;
 public enum LoginType {
 	/** 0: TOTP(인증앱). 기기와 상관없이 매번 OTP */
 	TOTP(0),
-	/** 1: 카카오/SMS/이메일. 등록된 기기에서는 OTP 생략 */
+	/** 1: 카카오/SMS/이메일. 생체 키가 등록된 기기에서는 OTP 대신 생체 인증도 쓸 수 있다 */
 	MESSAGE(1);
 
 	/** 기존 MMS 의 SMS. 이메일(1)과 함께 MESSAGE 로 받는다. */

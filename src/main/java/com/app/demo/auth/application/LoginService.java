@@ -1,5 +1,6 @@
 package com.app.demo.auth.application;
 
+import com.app.demo.auth.domain.BiometricPurpose;
 import com.app.demo.auth.domain.IdMasking;
 import com.app.demo.auth.domain.OtpChannel;
 import com.app.demo.auth.exception.AuthErrorCode;
@@ -9,7 +10,6 @@ import com.app.demo.global.security.Sha256;
 import com.app.demo.user.domain.DeviceInfo;
 import com.app.demo.user.domain.DeviceState;
 import com.app.demo.user.domain.LoginType;
-import com.app.demo.user.domain.PasswordChangeReason;
 import com.app.demo.user.domain.User;
 import com.app.demo.user.domain.UserInfo;
 import com.app.demo.user.domain.UserInfoRepository;
@@ -21,9 +21,10 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 /**
- * 로그인 1단계: id/pw + 기기정보 검증(비밀번호는 이 단계에서만 받는다). 비밀키로 확인된 등록 기기 + loginType=MESSAGE 면 바로 로그인 완료,
- * 그 외(TOTP 는 항상, 비밀키가 없거나 틀림 포함)는 MFA_REQUIRED, 임시·만료 비밀번호는 PASSWORD_CHANGE_REQUIRED. 셋 다 200 이고 실패만 4xx 예외다.
- * 실패 횟수가 롤백되면 안 되므로 흐름 전체를 트랜잭션으로 묶지 않는다(성공 기록은 LoginCompletion 이 한 트랜잭션으로 묶는다).
+ * 로그인 1단계: id/pw + 기기정보 검증(비밀번호는 이 단계에서만 받는다). 통과하면 항상 MFA_REQUIRED(200)이고 실패만 4xx 예외다.
+ * 2단계 인증은 OTP(otp/send·otp/verify), 또는 생체 키가 등록된 이 기기(loginType=MESSAGE + 기기 비밀키 일치)면 생체 서명(biometric/verify)도 쓸 수 있다.
+ * 임시·만료 비밀번호 안내(PASSWORD_CHANGE_REQUIRED)는 2단계 인증 뒤에 한다(OtpVerifyService·BiometricVerifyService).
+ * 실패 횟수가 롤백되면 안 되므로 흐름 전체를 트랜잭션으로 묶지 않는다.
  */
 @Service
 @RequiredArgsConstructor
@@ -33,11 +34,10 @@ public class LoginService {
 	private final UserInfoRepository infos;
 	private final AccountLockService accountLock;
 	private final ChallengeService challenges;
-	private final LoginCompletion completion;
-	private final PasswordChangePolicy passwordChangePolicy;
+	private final BiometricChallengeService biometricChallenges;
 	private final DeviceIntegrityService integrity;
 
-	/** id/pw 가 맞으면 다음 단계(로그인 완료 / OTP 필요 / 비밀번호 변경 필요)를 반환한다. */
+	/** id/pw 가 맞으면 2단계 인증 안내(MFA_REQUIRED)를 반환한다. */
 	public LoginStep login(LoginCommand cmd) {
 		DeviceInfo device = cmd.getDevice();
 		String maskedUserId = IdMasking.mask(cmd.getUserId());
@@ -52,18 +52,8 @@ public class LoginService {
 		LoginType type = user.loginType().orElseThrow(() -> new BusinessException(AuthErrorCode.UNSUPPORTED_LOGIN_TYPE));
 		UserInfo info = infos.findOrCreate(user.getUserId()); // user_info 행을 만드는 유일한 곳(이후 단계는 조회만 한다)
 
-		// ── [2단계] 기기: 비밀키로 확인된 등록 기기가 아니면 OTP ──
-		boolean otpSkippable = type == LoginType.MESSAGE && info.isTrustedDevice(device.getDeviceId(), cmd.getDeviceSecret());
-		if (!otpSkippable) {
-			return mfaRequired(user, info, type, device);
-		}
-
-		// ── [3단계] 완료: 비밀번호 변경 필요 → 로그인 완료 ──
-		Optional<PasswordChangeReason> changeReason = passwordChangePolicy.reasonFor(user);
-		if (changeReason.isPresent()) {
-			return passwordChangeRequired(user, device, changeReason.get());
-		}
-		return completion.complete(user, type.getCode(), device, DeviceState.MATCH);
+		// ── [2단계] 2단계 인증 안내: OTP 는 항상, 생체는 이 기기에 생체 키가 등록돼 있을 때만 ──
+		return mfaRequired(user, info, type, device, cmd.getDeviceSecret());
 	}
 
 	/**
@@ -83,12 +73,13 @@ public class LoginService {
 	}
 
 	/**
-	 * OTP 단계용 챌린지를 발급하고 사용 가능한 수단을 안내한다.
+	 * 2단계 인증용 챌린지를 발급하고 사용 가능한 수단을 안내한다.
 	 * 연락처가 하나도 없으면 channels 를 빈 목록으로 내려준다(이후 otp/send 는 400 OTP_CHANNEL_INVALID).
 	 */
-	private LoginStep.MfaRequired mfaRequired(User user, UserInfo info, LoginType type, DeviceInfo device) {
+	private LoginStep.MfaRequired mfaRequired(User user, UserInfo info, LoginType type, DeviceInfo device, @Nullable String deviceSecret) {
 		List<OtpChannel> available = OtpChannel.availableFor(type, user);
-		String challengeToken = challenges.issueMfa(user.getUserId(), device);
+		ChallengeService.IssuedMfa mfa = challenges.issueMfa(user.getUserId(), device);
+		BiometricChallengeResult biometric = biometricOffer(user, info, type, device, deviceSecret, mfa.jti());
 		DeviceNotice notice = deviceNotice(user.getUserId(), info, device);
 		List<ChannelOption> channels = channelOptions(available, user);
 		OtpChannel lastUsedChannel = lastUsedChannel(info, available);
@@ -99,11 +90,28 @@ public class LoginService {
 				.deviceState(notice.state())
 				.channels(channels)
 				.lastUsedChannel(lastUsedChannel)
-				.challengeToken(challengeToken)
+				.challengeToken(mfa.token())
+				.biometric(biometric)
 				.registeredUserIdMasked(notice.registeredUserIdMasked())
 				.deviceRegisteredToOtherAccount(notice.registeredToOtherAccount())
 				.create();
 		return new LoginStep.MfaRequired(challenge);
+	}
+
+	/**
+	 * 생체 2단계 인증 챌린지. loginType=MESSAGE 이고 기기 비밀키가 맞는 등록 기기에 생체 키가 있을 때만 발급하고, 그 외에는 null(응답에서 제외).
+	 * 이 로그인 시도(MFA jti)·사용자·기기에 묶여 biometric/verify 에서만 한 번 쓸 수 있다.
+	 */
+	private @Nullable BiometricChallengeResult biometricOffer(User user, UserInfo info, LoginType type, DeviceInfo device,
+			@Nullable String deviceSecret, String mfaJti) {
+		boolean available = type == LoginType.MESSAGE
+				&& info.isTrustedDevice(device.getDeviceId(), deviceSecret)
+				&& info.hasBiometricKey();
+		if (!available) {
+			return null;
+		}
+		String deviceIdHash = Sha256.hex(device.getDeviceId());
+		return biometricChallenges.issue(BiometricPurpose.LOGIN, deviceIdHash, user.getUserId(), mfaJti);
 	}
 
 	/** 수단별 마스킹된 수신처 */
@@ -115,12 +123,6 @@ public class LoginService {
 	private static @Nullable OtpChannel lastUsedChannel(UserInfo info, List<OtpChannel> available) {
 		String last = info.getLastOtpChannel();
 		return last == null ? null : OtpChannel.parse(last).filter(available::contains).orElse(null);
-	}
-
-	/** 비밀번호 변경용 챌린지를 발급해 이유와 함께 안내한다. */
-	private LoginStep.PasswordChangeRequired passwordChangeRequired(User user, DeviceInfo device, PasswordChangeReason reason) {
-		PasswordChangeChallenge challenge = challenges.issuePasswordChange(user.getUserId(), device, reason);
-		return new LoginStep.PasswordChangeRequired(challenge);
 	}
 
 	/**

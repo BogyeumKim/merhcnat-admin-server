@@ -11,10 +11,9 @@ import java.time.Duration;
 import java.util.Base64;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
-import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
-/** 생체 서명용 일회용 챌린지 발급·소진(Redis). 등록·로그인이 함께 쓴다. */
+/** 생체 서명용 일회용 챌린지 발급·소진(Redis). 등록(세션 jti)·로그인 2단계(MFA jti)가 함께 쓴다. */
 @Component
 @RequiredArgsConstructor
 class BiometricChallengeService {
@@ -27,7 +26,7 @@ class BiometricChallengeService {
 	private final Clock clock;
 
 	/** 새 챌린지를 저장하고 앱에 내려줄 값(ID·서명할 클레임·유효시간)을 돌려준다 */
-	BiometricChallengeResult issue(BiometricPurpose purpose, String deviceIdHash, @Nullable String userId, @Nullable String sessionJti) {
+	BiometricChallengeResult issue(BiometricPurpose purpose, String deviceIdHash, String userId, String sessionJti) {
 		long ttlSeconds = props.challengeTtlSeconds();
 		BiometricChallenge challenge = new BiometricChallenge(newChallengeId(), purpose, deviceIdHash, userId, sessionJti,
 				clock.instant().getEpochSecond());

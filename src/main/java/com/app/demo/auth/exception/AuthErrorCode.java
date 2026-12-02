@@ -35,9 +35,9 @@ public enum AuthErrorCode implements ErrorCode {
 	OTP_SEND_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, "OTP_SEND_LIMIT_EXCEEDED", "발송 횟수를 초과했습니다. 처음부터 다시 로그인해 주세요."),
 	TOTP_NOT_ENROLLED(HttpStatus.BAD_REQUEST, "TOTP_NOT_ENROLLED", "TOTP가 등록되지 않았습니다."),
 
-	// 생체(기기 키 서명) 로그인
-	/** 생체 로그인 실패. 미등록·기기 없음·기기 비밀키·서명·챌린지 불일치를 구분하지 않는다(등록 여부를 드러내지 않음). 기기 비밀키가 맞은 뒤의 서명 불일치만 로그인 잠금 횟수에 합산한다 */
-	BIOMETRIC_INVALID(HttpStatus.UNAUTHORIZED, "BIOMETRIC_INVALID", "생체 인증에 실패했습니다. 비밀번호로 로그인해 주세요."),
+	// 생체(기기 키 서명) 인증
+	/** 로그인 2단계 생체 인증 실패. 생체 챌린지·기기 비밀키·미등록·서명·클레임 불일치를 구분하지 않는다. 서명·클레임 불일치만 로그인 잠금 횟수에 합산한다. 앱은 같은 challengeToken 으로 OTP 를 쓸 수 있다 */
+	BIOMETRIC_INVALID(HttpStatus.UNAUTHORIZED, "BIOMETRIC_INVALID", "생체 인증에 실패했습니다. 인증번호로 인증해 주세요."),
 	/** 생체 키 등록 실패(공개키 형식·곡선 불량 또는 등록 서명 불일치) */
 	BIOMETRIC_KEY_INVALID(HttpStatus.BAD_REQUEST, "BIOMETRIC_KEY_INVALID", "생체 인증 키를 등록할 수 없습니다."),
 	/** 생체 키 등록 챌린지가 없음·만료·재사용·다른 기기/세션 것 (로그인 상태는 유지되므로 401 이 아니다) */

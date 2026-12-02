@@ -4,16 +4,14 @@ import com.app.demo.auth.api.dto.AuthStepResponse;
 import com.app.demo.auth.api.dto.BiometricChallengeResponse;
 import com.app.demo.auth.api.dto.BiometricEnrollRequest;
 import com.app.demo.auth.api.dto.BiometricEnrolledResponse;
-import com.app.demo.auth.api.dto.BiometricLoginChallengeRequest;
-import com.app.demo.auth.api.dto.BiometricLoginRequest;
+import com.app.demo.auth.api.dto.BiometricVerifyRequest;
 import com.app.demo.auth.application.BiometricChallengeResult;
 import com.app.demo.auth.application.BiometricEnrollCommand;
 import com.app.demo.auth.application.BiometricEnrollService;
-import com.app.demo.auth.application.BiometricLoginCommand;
-import com.app.demo.auth.application.BiometricLoginService;
+import com.app.demo.auth.application.BiometricVerifyCommand;
+import com.app.demo.auth.application.BiometricVerifyService;
 import com.app.demo.auth.application.LoginStep;
 import com.app.demo.global.security.AuthUser;
-import com.app.demo.user.domain.DeviceInfo;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -25,10 +23,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 생체(기기 키 서명) 로그인 API. 지문·얼굴은 기기 밖으로 나오지 않고, 앱은 서버가 준 챌린지 클레임을 생체 확인 뒤에만 쓸 수 있는 기기 키로 서명(JWS ES256)한다.
+ * 생체(기기 키 서명) 인증 API. 지문·얼굴은 기기 밖으로 나오지 않고, 앱은 서버가 준 챌린지 클레임을 생체 확인 뒤에만 쓸 수 있는 기기 키로 서명(JWS ES256)한다.
  * <ul>
  *   <li>등록·해제({@code /api/users/me/biometric*}): Bearer 필요</li>
- *   <li>로그인({@code /api/auth/biometric/*}): Bearer 불필요, 성공 응답은 일반 로그인과 같은 step 응답</li>
+ *   <li>로그인 2단계({@code /api/auth/biometric/verify}): 비밀번호 통과 뒤 OTP 대신. 성공 응답은 otp/verify 와 같은 step 응답</li>
  * </ul>
  */
 @RestController
@@ -37,7 +35,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class BiometricController {
 
 	private final BiometricEnrollService enrollService;
-	private final BiometricLoginService loginService;
+	private final BiometricVerifyService verifyService;
 
 	/** 등록 챌린지 발급(본문 없음). 이 세션·이 기기에서만 쓸 수 있다 */
 	@PostMapping("/api/users/me/biometric/challenge")
@@ -73,24 +71,16 @@ public class BiometricController {
 		return BiometricEnrolledResponse.deleted();
 	}
 
-	/** 로그인 챌린지 발급(등록 여부와 관계없이 항상 발급) */
-	@PostMapping(value = "/api/auth/biometric/challenge", consumes = MediaType.APPLICATION_JSON_VALUE)
-	public BiometricChallengeResponse issueLoginChallenge(@Valid @RequestBody BiometricLoginChallengeRequest request) {
-		log.info("Biometric login challenge received");
+	/**
+	 * 로그인 2단계 생체 인증(OTP 대신). 1단계 MFA_REQUIRED 응답의 challengeToken·biometric 으로 요청한다.
+	 * 200 SUCCESS / PASSWORD_CHANGE_REQUIRED, 401 CHALLENGE_EXPIRED(챌린지 토큰) · 401 BIOMETRIC_INVALID(사유 구분 없음, 같은 challengeToken 으로 OTP 가능) · 400 ACCOUNT_LOCKED 등
+	 */
+	@PostMapping(value = "/api/auth/biometric/verify", consumes = MediaType.APPLICATION_JSON_VALUE)
+	public AuthStepResponse verify(@Valid @RequestBody BiometricVerifyRequest request) {
+		log.info("Biometric verify received");
 
-		DeviceInfo device = request.toDevice();
-		BiometricChallengeResult challenge = loginService.issueLoginChallenge(device);
-
-		return BiometricChallengeResponse.from(challenge);
-	}
-
-	/** 생체 로그인. 200 SUCCESS / PASSWORD_CHANGE_REQUIRED, 실패는 401 BIOMETRIC_INVALID(사유 구분 없음) · 400 ACCOUNT_LOCKED 등 */
-	@PostMapping(value = "/api/auth/biometric/login", consumes = MediaType.APPLICATION_JSON_VALUE)
-	public AuthStepResponse login(@Valid @RequestBody BiometricLoginRequest request) {
-		log.info("Biometric login received");
-
-		BiometricLoginCommand command = request.toCommand();
-		LoginStep step = loginService.login(command);
+		BiometricVerifyCommand command = request.toCommand();
+		LoginStep step = verifyService.verify(command);
 
 		return LoginStepResponse.from(step);
 	}

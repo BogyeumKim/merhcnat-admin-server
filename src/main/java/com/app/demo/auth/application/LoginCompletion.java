@@ -40,7 +40,7 @@ class LoginCompletion {
 	private final TransactionTemplate transactions;
 	private final Clock clock;
 
-	/** 1단계에서 바로 완료(비밀키로 확인된 등록 기기 + loginType=MESSAGE). 기기 비밀키는 그대로 유지한다. */
+	/** 생체 2단계 인증으로 완료(기기 비밀키로 확인된 등록 기기). 기기 비밀키는 그대로 유지한다. */
 	LoginStep.Completed complete(User user, int loginType, DeviceInfo device, DeviceState state) {
 		String accessToken = finish(user, device, null);
 		SessionResult session = session(user, loginType, state, null);

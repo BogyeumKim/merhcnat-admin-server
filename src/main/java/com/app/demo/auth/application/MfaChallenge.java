@@ -9,7 +9,7 @@ import lombok.Builder;
 import lombok.Getter;
 import org.jspecify.annotations.Nullable;
 
-/** MFA 안내: 사용 가능한 수단과 이후 단계에 쓸 챌린지 토큰 (200 step=MFA_REQUIRED 응답 본문). */
+/** MFA 안내: 사용 가능한 수단(OTP, 조건이 맞으면 생체)과 이후 단계에 쓸 챌린지 토큰 (200 step=MFA_REQUIRED 응답 본문). */
 @Getter
 @Builder(builderMethodName = "with", buildMethodName = "create")
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
@@ -32,6 +32,9 @@ public class MfaChallenge {
 
 	/** 이후 send/verify 에 쓰는 5분짜리 서명 토큰(일회용) */
 	private final String challengeToken;
+
+	/** 생체 2단계 인증 챌린지. 이 기기에 생체 키가 등록된 MESSAGE 계정이고 기기 비밀키가 맞을 때만, 그 외 null(응답에서 제외) */
+	private final @Nullable BiometricChallengeResult biometric;
 
 	/** deviceState=CHANGED 일 때 이 기기에 현재 등록된 아이디(마스킹): 본인의 다른 기기면 본인, 다른 계정 소유 기기면 그 계정. 그 외 null(응답에서 제외) */
 	private final @Nullable String registeredUserIdMasked;

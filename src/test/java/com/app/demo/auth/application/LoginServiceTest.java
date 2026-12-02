@@ -13,13 +13,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.app.demo.auth.config.AuthProperties;
+import com.app.demo.auth.domain.BiometricTestKeys;
 import com.app.demo.auth.exception.AuthErrorCode;
 import com.app.demo.global.exception.BusinessException;
 import com.app.demo.global.exception.ErrorCode;
 import com.app.demo.global.security.Sha256;
 import com.app.demo.user.domain.DeviceInfo;
 import com.app.demo.user.domain.DeviceState;
-import com.app.demo.user.domain.PasswordChangeReason;
 import com.app.demo.user.domain.PasswordHash;
 import com.app.demo.user.domain.UseType;
 import com.app.demo.user.domain.User;
@@ -37,13 +37,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** 로그인 1단계 분기: 무결성 → id/pw → 잠금 → 이용 가능 → 신뢰 기기(OTP 생략) → 비밀번호 변경 필요 → 완료. */
+/** 로그인 1단계: 무결성 → id/pw → 잠금 → 이용 가능 → 항상 MFA_REQUIRED(생체 키가 등록된 신뢰 기기면 biometric 챌린지 추가). */
 class LoginServiceTest {
 
 	private static final String USER_ID = "unit_user";
 	private static final String PASSWORD = "Right1234!";
 	private static final String DEVICE_ID = "device-1";
 	private static final String DEVICE_SECRET = "device-secret";
+	private static final String MFA_JTI = "mfa-jti";
+	private static final String BIO_PUBLIC_KEY = "registered-bio-key";
 
 	private final Clock clock = Clock.fixed(Instant.parse("2026-11-29T00:00:00Z"), ZoneId.of("Asia/Seoul"));
 	private final LocalDateTime now = LocalDateTime.now(clock);
@@ -51,17 +53,18 @@ class LoginServiceTest {
 	private final UserRepository users = mock(UserRepository.class);
 	private final UserInfoRepository infos = mock(UserInfoRepository.class);
 	private final ChallengeService challenges = mock(ChallengeService.class);
-	private final LoginCompletion completion = mock(LoginCompletion.class);
 	private final DeviceIntegrityService integrity = mock(DeviceIntegrityService.class);
+	private final InMemoryBiometricChallengeStore biometricStore = new InMemoryBiometricChallengeStore();
+	private final BiometricChallengeService biometricChallenges =
+			new BiometricChallengeService(biometricStore, BiometricTestKeys.PROPS, clock);
 	private final AccountLockService accountLock =
 			new AccountLockService(users, infos, mock(SessionService.class), authProps, clock);
-	private final LoginService service = new LoginService(users, infos, accountLock, challenges, completion,
-			new PasswordChangePolicy(authProps, clock), integrity);
+	private final LoginService service = new LoginService(users, infos, accountLock, challenges, biometricChallenges, integrity);
 
 	@BeforeEach
 	void setUp() {
 		given(users.reserveAttempt(eq(USER_ID), anyInt())).willReturn(true);
-		given(challenges.issueMfa(any(), any())).willReturn("mfa-token");
+		given(challenges.issueMfa(any(), any())).willReturn(new ChallengeService.IssuedMfa("mfa-token", MFA_JTI));
 		given(infos.find(USER_ID)).willReturn(Optional.empty());
 	}
 
@@ -103,59 +106,71 @@ class LoginServiceTest {
 	}
 
 	@Test
-	@DisplayName("비밀키가 없거나 틀리면 200 MFA_REQUIRED + OTP 챌린지")
+	@DisplayName("비밀키가 없거나 틀리면 200 MFA_REQUIRED + OTP 챌린지(생체 챌린지 없음)")
 	void untrustedDeviceNeedsOtp() {
 		given(users.findById(USER_ID)).willReturn(Optional.of(user(1, false, now.minusDays(1))));
-		given(infos.findOrCreate(USER_ID)).willReturn(registeredInfo());
+		given(infos.findOrCreate(USER_ID)).willReturn(enrolledInfo());
 
 		LoginStep step = service.login(command("wrong-secret"));
 
 		assertThat(step).isInstanceOfSatisfying(LoginStep.MfaRequired.class, mfa -> {
 			assertThat(mfa.challenge().getChallengeToken()).isEqualTo("mfa-token");
 			assertThat(mfa.challenge().getDeviceState()).isEqualTo(DeviceState.MATCH);
+			assertThat(mfa.challenge().getBiometric()).isNull();
 		});
-		verify(completion, never()).complete(any(), anyInt(), any(), any());
 	}
 
 	@Test
-	@DisplayName("TOTP 계정은 신뢰 기기여도 항상 OTP")
+	@DisplayName("등록 기기 + 비밀키가 맞아도 OTP 를 생략하지 않는다(생체 키가 없으면 MFA_REQUIRED, 생체 챌린지 없음)")
+	void trustedDeviceStillNeedsSecondFactor() {
+		given(users.findById(USER_ID)).willReturn(Optional.of(user(1, false, now.minusDays(1))));
+		given(infos.findOrCreate(USER_ID)).willReturn(registeredInfo().create());
+
+		assertThat(service.login(command(DEVICE_SECRET))).isInstanceOfSatisfying(LoginStep.MfaRequired.class,
+				mfa -> assertThat(mfa.challenge().getBiometric()).isNull());
+	}
+
+	@Test
+	@DisplayName("MESSAGE + 비밀키 일치 + 생체 키 등록이면 MFA_REQUIRED 에 이 시도(MFA jti)·사용자·기기에 묶인 생체 챌린지를 싣는다")
+	void enrolledTrustedDeviceGetsBiometricChallenge() {
+		given(users.findById(USER_ID)).willReturn(Optional.of(user(1, false, now.minusDays(1))));
+		given(infos.findOrCreate(USER_ID)).willReturn(enrolledInfo());
+
+		LoginStep step = service.login(command(DEVICE_SECRET));
+
+		assertThat(step).isInstanceOfSatisfying(LoginStep.MfaRequired.class, mfa -> {
+			BiometricChallengeResult biometric = mfa.challenge().getBiometric();
+			assertThat(biometric).isNotNull();
+			assertThat(biometric.getClaims().purpose()).isEqualTo("LOGIN");
+			assertThat(biometric.getClaims().dih()).isEqualTo(Sha256.hex(DEVICE_ID));
+			assertThat(biometricStore.consume(biometric.getChallengeId())).hasValueSatisfying(stored -> {
+				assertThat(stored.userId()).isEqualTo(USER_ID);
+				assertThat(stored.sessionJti()).isEqualTo(MFA_JTI);
+			});
+		});
+	}
+
+	@Test
+	@DisplayName("TOTP 계정은 신뢰 기기·생체 키가 있어도 항상 OTP(생체 챌린지 없음)")
 	void totpAlwaysNeedsOtp() {
 		given(users.findById(USER_ID)).willReturn(Optional.of(user(0, false, now.minusDays(1))));
-		given(infos.findOrCreate(USER_ID)).willReturn(registeredInfo());
+		given(infos.findOrCreate(USER_ID)).willReturn(enrolledInfo());
 
-		assertThat(service.login(command(DEVICE_SECRET))).isInstanceOf(LoginStep.MfaRequired.class);
+		assertThat(service.login(command(DEVICE_SECRET))).isInstanceOfSatisfying(LoginStep.MfaRequired.class,
+				mfa -> assertThat(mfa.challenge().getBiometric()).isNull());
 	}
 
 	@Test
-	@DisplayName("신뢰 기기 + 정상 비밀번호면 OTP 없이 로그인 완료")
-	void trustedDeviceCompletes() {
-		given(users.findById(USER_ID)).willReturn(Optional.of(user(1, false, now.minusDays(1))));
-		given(infos.findOrCreate(USER_ID)).willReturn(registeredInfo());
-		LoginStep.Completed completed = new LoginStep.Completed(SessionResult.with().userId(USER_ID).create(), "access");
-		given(completion.complete(any(), eq(1), any(), eq(DeviceState.MATCH))).willReturn(completed);
-
-		assertThat(service.login(command(DEVICE_SECRET))).isSameAs(completed);
-	}
-
-	@Test
-	@DisplayName("신뢰 기기라도 임시비밀번호·만료 비밀번호면 200 PASSWORD_CHANGE_REQUIRED (토큰 발급 안 함)")
-	void passwordChangeRequired() {
-		given(infos.findOrCreate(USER_ID)).willReturn(registeredInfo());
-		given(challenges.issuePasswordChange(any(), any(), any())).willAnswer(inv -> PasswordChangeChallenge.with()
-				.userId(USER_ID).challengeToken("pwc-token").reason(inv.getArgument(2)).create());
+	@DisplayName("임시·만료 비밀번호도 1단계는 MFA_REQUIRED(비밀번호 변경 안내는 2단계 인증 뒤)")
+	void passwordChangeAfterSecondFactor() {
+		given(infos.findOrCreate(USER_ID)).willReturn(enrolledInfo());
 
 		given(users.findById(USER_ID)).willReturn(Optional.of(user(1, true, now.minusDays(1))));
-		assertReason(service.login(command(DEVICE_SECRET)), PasswordChangeReason.TEMP_PASSWORD);
+		assertThat(service.login(command(DEVICE_SECRET))).isInstanceOf(LoginStep.MfaRequired.class);
 
 		given(users.findById(USER_ID)).willReturn(Optional.of(user(1, false, now.minusDays(91))));
-		assertReason(service.login(command(DEVICE_SECRET)), PasswordChangeReason.PASSWORD_EXPIRED);
-
-		verify(completion, never()).complete(any(), anyInt(), any(), any());
-	}
-
-	private static void assertReason(LoginStep step, PasswordChangeReason reason) {
-		assertThat(step).isInstanceOfSatisfying(LoginStep.PasswordChangeRequired.class,
-				change -> assertThat(change.challenge().getReason()).isEqualTo(reason));
+		assertThat(service.login(command(DEVICE_SECRET))).isInstanceOf(LoginStep.MfaRequired.class);
+		verify(challenges, never()).issuePasswordChange(any(), any(), any());
 	}
 
 	private LoginCommand command(String deviceSecret) {
@@ -171,8 +186,12 @@ class LoginServiceTest {
 				.create();
 	}
 
-	private static UserInfo registeredInfo() {
-		return UserInfo.with().userId(USER_ID).deviceId(DEVICE_ID).deviceSecretHash(Sha256.hex(DEVICE_SECRET)).create();
+	private static UserInfo.UserInfoBuilder registeredInfo() {
+		return UserInfo.with().userId(USER_ID).deviceId(DEVICE_ID).deviceSecretHash(Sha256.hex(DEVICE_SECRET));
+	}
+
+	private static UserInfo enrolledInfo() {
+		return registeredInfo().bioPublicKey(BIO_PUBLIC_KEY).create();
 	}
 
 	private static User.UserBuilder baseUser(int loginType) {
