@@ -29,9 +29,7 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-data-redis'   // 단일 로그인 세션(jti) 저장소
 	implementation 'com.baomidou:mybatis-plus-spring-boot4-starter:3.5.18.1'   // MyBatis-Plus (Spring Boot 4 전용 스타터)
 	implementation 'org.zalando:logbook-spring-boot-starter:4.2.0'   // 요청·응답 본문 로그(민감 필드는 가린다)
-	implementation 'io.jsonwebtoken:jjwt-api:0.13.0'
-	runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.13.0'
-	runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.13.0'   // jjwt 는 아직 Jackson 3 모듈이 없어 JSON 직렬화에 Jackson 2 를 쓴다(런타임 전용, 토큰 클레임에만 사용)
+	implementation 'org.springframework.security:spring-security-oauth2-jose'   // JWT 발급·검증(Nimbus JOSE + JWT). 리소스 서버 자동 구성은 쓰지 않고 JwtAuthFilter 가 직접 검증한다
 	runtimeOnly 'com.mysql:mysql-connector-j'
 
 	// null 안전성: Spring Boot 4 / Spring Framework 7 표준인 JSpecify (@NullMarked, @Nullable)
