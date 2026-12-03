@@ -28,6 +28,7 @@ import org.springframework.stereotype.Service;
  *   <li>challengeToken 오류는 OTP 와 같다(401 CHALLENGE_EXPIRED, 잠금·정지는 400).</li>
  *   <li>그 밖의 실패(생체 챌린지·기기 비밀키·미등록·서명·클레임 불일치)는 구분 없이 401 BIOMETRIC_INVALID 다. 앱은 같은 challengeToken 으로 OTP 를 쓸 수 있다.</li>
  *   <li>서명·클레임 불일치만 비밀번호·OTP 와 같은 실패 횟수에 합산하고(한도 도달 시 400 ACCOUNT_LOCKED), 성공하면 0 으로 되돌린다. 실패해도 생체 등록은 지우지 않는다.</li>
+ *   <li>완료하면 OTP 와 같이 기기 비밀키(deviceSecret)를 새로 발급해 응답으로 내린다(생체 키는 같은 기기라 유지).</li>
  *   <li>응답은 하나로 합치지만 감사 로그에는 내부 사유({@link Failure})와 키 ID 앞 8자를 남긴다(서명 불일치 = 의심 신호를 검색할 수 있게).</li>
  * </ul>
  * 실패 흐름을 트랜잭션으로 묶지 않는다(성공 기록은 LoginCompletion 이 한 트랜잭션으로 묶는다).
@@ -85,13 +86,14 @@ public class BiometricVerifyService {
 		}
 		challenges.consume(ch);
 
-		// ── [6단계] 완료: 비밀번호 변경 필요 → 로그인 완료(실패 횟수 0, 세션 교체, 기기 비밀키 유지) ──
+		// ── [6단계] 완료: 비밀번호 변경 필요 → 로그인 완료(실패 횟수 0, 세션 교체, 기기 비밀키 새로 발급) ──
+		// OTP 와 같다: 비밀번호 변경이 필요하면 기기 비밀키는 password/temp 완료 때 새로 발급하고, 그 전까지는 지금 값이 유효하다.
 		Optional<PasswordChangeReason> changeReason = passwordChangePolicy.reasonFor(user);
 		if (changeReason.isPresent()) {
 			PasswordChangeChallenge pwc = challenges.issuePasswordChange(user.getUserId(), device, changeReason.get());
 			return new LoginStep.PasswordChangeRequired(pwc);
 		}
-		return completion.complete(user, device);
+		return completion.completeVerified(user, device);
 	}
 
 	/** 서명·클레임 검증. 불일치면 감사 사유를 남긴다(잠금 순간 400 ACCOUNT_LOCKED 줄에도 남도록 비교 직후에 기록) */

@@ -100,18 +100,23 @@ class BiometricApiTest {
 	}
 
 	@Test
-	@DisplayName("등록 → 로그인 MFA_REQUIRED + biometric → biometric/verify 200 SUCCESS(실패 횟수 0, login 과 같은 att) → 같은 challengeToken 의 OTP 는 401 CHALLENGE_EXPIRED")
+	@DisplayName("등록 → 로그인 MFA_REQUIRED + biometric → biometric/verify 200 SUCCESS(실패 횟수 0, 기기 비밀키 회전, login 과 같은 att) → 같은 challengeToken 의 OTP 는 401 CHALLENGE_EXPIRED")
 	void enrollThenBiometricSecondFactor(CapturedOutput output) throws Exception {
 		enroll();
 
 		String login = login(DEVICE_SECRET);
-		mvc.perform(post("/api/auth/biometric/verify").contentType(MediaType.APPLICATION_JSON).content(signedVerify(login)))
+		String verified = mvc.perform(post("/api/auth/biometric/verify").contentType(MediaType.APPLICATION_JSON).content(signedVerify(login)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.step").value("SUCCESS"))
 				.andExpect(jsonPath("$.accessToken").isString())
 				.andExpect(jsonPath("$.biometricEnrolled").value(true))
-				.andExpect(jsonPath("$.deviceSecret").doesNotExist());
+				.andReturn().getResponse().getContentAsString();
 		assertThat(userMapper.selectById(USER).getPasswordFailCount()).isZero();
+
+		// OTP 와 같이 기기 비밀키를 새로 발급(회전): 응답 값의 해시만 저장
+		String rotated = JsonPath.read(verified, "$.deviceSecret");
+		assertThat(rotated).isNotEqualTo(DEVICE_SECRET);
+		assertThat(infos.findOrCreate(USER).getDeviceSecretHash()).isEqualTo(Sha256.hex(rotated));
 
 		String otpVerify = "{\"challengeToken\":\"%s\",\"channel\":\"SMS\",\"otp\":\"000000\"}".formatted(challengeToken(login));
 		mvc.perform(post("/api/auth/otp/verify").contentType(MediaType.APPLICATION_JSON).content(otpVerify))
@@ -120,7 +125,13 @@ class BiometricApiTest {
 
 		assertThat(output).contains("event=BIO_ENROLL result=SUCCESS status=200", "event=BIO_VERIFY result=SUCCESS status=200");
 		assertThat(sameAttempt(output.toString())).isTrue();
-		assertThat(output).doesNotContain(DEVICE_SECRET, BiometricTestKeys.publicKey(pair));
+		assertThat(output).doesNotContain(DEVICE_SECRET, rotated, BiometricTestKeys.publicKey(pair));
+
+		// 회전 뒤: 이전 값으로는 생체를 제공하지 않고 새 값으로는 제공(같은 기기라 생체 키 유지)
+		mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(loginBody(DEVICE_SECRET)))
+				.andExpect(jsonPath("$.biometric").doesNotExist());
+		mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(loginBody(rotated)))
+				.andExpect(jsonPath("$.biometric.challengeId").isString());
 	}
 
 	@Test

@@ -3,7 +3,6 @@ package com.app.demo.auth.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -34,7 +33,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 
-/** 로그인 완료: DB 기록(한 트랜잭션) → 토큰 발급 → 세션 교체. OTP·비밀번호 변경을 거친 완료만 새 기기 비밀키를 발급한다. */
+/** 로그인 완료: DB 기록(한 트랜잭션) → 토큰 발급 → 세션 교체. 완료(OTP·생체·비밀번호 변경)마다 새 기기 비밀키를 발급한다. */
 class LoginCompletionTest {
 
 	private static final String USER_ID = "unit_user";
@@ -74,22 +73,12 @@ class LoginCompletionTest {
 	}
 
 	@Test
-	@DisplayName("신뢰 기기로 바로 완료하면 기존 기기 비밀키를 유지한다(새로 발급하지 않음)")
-	void trustedKeepsDeviceSecret() {
-		LoginStep.Completed completed = completion.complete(user, DEVICE);
-
-		assertThat(completed.session().getDeviceSecret()).isNull();
-		assertThat(completed.accessToken()).isEqualTo("access");
-		inOrder(infos).verify(infos).registerDevice(eq(USER_ID), eq(DEVICE), isNull());
-	}
-
-	@Test
-	@DisplayName("생체로 완료해도 응답 loginType 은 OTP 경로처럼 DB 원래 코드다(기존 MMS SMS 2 는 2, MATCH)")
-	void biometricCompletionKeepsLegacyLoginTypeCode() {
+	@DisplayName("완료 응답 loginType 은 DB 원래 코드다(기존 MMS SMS 2 는 2, MATCH)")
+	void completionKeepsLegacyLoginTypeCode() {
 		User legacySms = User.with().userId(USER_ID).loginTypeCode(2).userType(1).oldPasswords(List.of())
 				.useType(UseType.ACTIVE).create();
 
-		LoginStep.Completed completed = completion.complete(legacySms, DEVICE);
+		LoginStep.Completed completed = completion.completeVerified(legacySms, DEVICE);
 
 		assertThat(completed.session().getLoginType()).isEqualTo(2);
 		assertThat(completed.session().getDeviceState()).isEqualTo(DeviceState.MATCH);
@@ -120,9 +109,11 @@ class LoginCompletionTest {
 	void reportsBiometricEnrollment() {
 		given(infos.find(USER_ID)).willReturn(Optional.of(UserInfo.with().userId(USER_ID).bioPublicKey("pk").create()));
 
-		assertThat(completion.complete(user, DEVICE).session().isBiometricEnrolled()).isTrue();
+		LoginStep.Completed completed = completion.completeVerified(user, DEVICE);
+
+		assertThat(completed.session().isBiometricEnrolled()).isTrue();
 		InOrder order = inOrder(infos);
-		order.verify(infos).registerDevice(USER_ID, DEVICE, null);
+		order.verify(infos).registerDevice(USER_ID, DEVICE, Sha256.hex(completed.session().getDeviceSecret()));
 		order.verify(infos).find(USER_ID);
 	}
 

@@ -76,20 +76,19 @@ class BiometricVerifyServiceTest {
 	void setUp() {
 		givenChallenge(user(1, 0, now.minusDays(1)), enrolledInfo());
 		given(users.reserveAttempt(eq(USER_ID), anyInt())).willReturn(true);
-		given(completion.complete(any(), any())).willReturn(completed);
+		given(completion.completeVerified(any(), any())).willReturn(completed);
 		given(infos.markBiometricUsed(any(), any(), any(), any(), any())).willReturn(true);
 	}
 
 	@Test
-	@DisplayName("등록 키로 서버 클레임을 서명하면 로그인 완료(MATCH, 기기 비밀키 유지), MFA 챌린지 소진, 마지막 사용 시각 기록, 예약 횟수 환불")
+	@DisplayName("등록 키로 서버 클레임을 서명하면 로그인 완료(MATCH, 기기 비밀키 새로 발급), MFA 챌린지 소진, 마지막 사용 시각 기록, 예약 횟수 환불")
 	void signedChallengeCompletes() {
 		BiometricChallengeResult challenge = issue(MFA_JTI);
 
 		LoginStep step = service.verify(command(challenge.getChallengeId(), validJws(challenge), DEVICE_SECRET));
 
 		assertThat(step).isSameAs(completed);
-		verify(completion).complete(any(), eq(DEVICE));
-		verify(completion, never()).completeVerified(any(), any());
+		verify(completion).completeVerified(any(), eq(DEVICE)); // OTP 와 같이 기기 비밀키 새로 발급
 		verify(challenges).consume(any());
 		verify(infos).markBiometricUsed(USER_ID, DEVICE_ID, Sha256.hex(DEVICE_SECRET), keyId(), now);
 		verify(users).refundAttempt(USER_ID);
