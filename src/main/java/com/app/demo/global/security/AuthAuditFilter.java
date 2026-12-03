@@ -50,6 +50,9 @@ public class AuthAuditFilter extends OncePerRequestFilter {
 			Map.entry("POST /api/users/me/biometric/challenge", "BIO_ENROLL_CHALLENGE"),
 			Map.entry("POST /api/users/me/biometric", "BIO_ENROLL"),
 			Map.entry("DELETE /api/users/me/biometric", "BIO_DELETE"),
+			Map.entry("POST /api/users/me/step-up", "STEP_UP_START"),
+			Map.entry("POST /api/users/me/step-up/otp/send", "STEP_UP_OTP_SEND"),
+			Map.entry("POST /api/users/me/step-up/otp/verify", "STEP_UP_OTP_VERIFY"),
 			Map.entry("PUT /api/devices/me", "DEVICE_PUSH_UPDATE"));
 
 	@Override

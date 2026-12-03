@@ -43,6 +43,18 @@ public enum AuthErrorCode implements ErrorCode {
 	/** 생체 키 등록 챌린지가 없음·만료·재사용·다른 기기/세션 것 (로그인 상태는 유지되므로 401 이 아니다) */
 	BIOMETRIC_CHALLENGE_INVALID(HttpStatus.BAD_REQUEST, "BIOMETRIC_CHALLENGE_INVALID", "생체 인증 요청이 만료되었습니다. 다시 시도해 주세요."),
 
+	// 본인 확인(step-up, 로그인 상태에서 민감 작업 전 OTP 재확인). 로그인 상태는 유지되므로 모두 400 이다(401 은 앱이 로그인 흐름으로 보낸다)
+	/** 로그인 직후(recent-auth)가 아니고 본인 확인도 하지 않음 → 앱은 step-up(시작 → 발송 → 확인) 뒤 다시 요청한다 */
+	STEP_UP_REQUIRED(HttpStatus.BAD_REQUEST, "STEP_UP_REQUIRED", "본인 확인이 필요합니다."),
+	/** 본인 확인을 시작하지 않았거나 시간이 지남 → 시작부터 다시 */
+	STEP_UP_EXPIRED(HttpStatus.BAD_REQUEST, "STEP_UP_EXPIRED", "본인 확인 시간이 만료되었습니다. 다시 시도해 주세요."),
+	/** 이 로그인(세션)에서 본인 확인 인증번호 발송 횟수 초과 */
+	STEP_UP_SEND_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, "STEP_UP_SEND_LIMIT_EXCEEDED", "발송 횟수를 초과했습니다. 다시 로그인한 뒤 시도해 주세요."),
+	/** 인증번호 불일치(로그인과 같은 실패 횟수에 합산, data.remainingAttempts) */
+	STEP_UP_OTP_INVALID(HttpStatus.BAD_REQUEST, "STEP_UP_OTP_INVALID", "인증번호가 올바르지 않습니다."),
+	/** 인증번호 없음·만료·이미 사용 → 다시 발송 */
+	STEP_UP_OTP_EXPIRED(HttpStatus.BAD_REQUEST, "STEP_UP_OTP_EXPIRED", "인증번호가 만료되었습니다. 다시 요청해 주세요."),
+
 	// 비밀번호
 	CURRENT_PASSWORD_INVALID(HttpStatus.BAD_REQUEST, "CURRENT_PASSWORD_INVALID", "현재 비밀번호가 올바르지 않습니다."),
 	PASSWORD_POLICY_VIOLATION(HttpStatus.BAD_REQUEST, "PASSWORD_POLICY_VIOLATION", "비밀번호 규칙에 맞지 않습니다."),

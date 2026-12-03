@@ -119,8 +119,9 @@ class JwtTokenProvider implements TokenProvider {
 		return decode(accessDecoder, token).map(jwt -> {
 			String subject = jwt.getSubject();
 			String jti = jwt.getId();
+			Instant iat = jwt.getIssuedAt();
 			Instant exp = jwt.getExpiresAt();
-			if (subject == null || jti == null || exp == null) {
+			if (subject == null || jti == null || iat == null || exp == null) {
 				return null;
 			}
 			String deviceIdHash = jwt.getClaimAsString("dvh");
@@ -129,6 +130,7 @@ class JwtTokenProvider implements TokenProvider {
 					.userId(subject)
 					.deviceIdHash(deviceIdHash)
 					.jti(jti)
+					.issuedAt(iat)
 					.expiresAt(exp)
 					.role(UserRole.fromCode(userType).orElse(null))
 					.create();

@@ -13,6 +13,8 @@ import org.springframework.validation.annotation.Validated;
  * @param audience            앱이 서명할 JWS 의 aud(이 서버). 다른 서비스용 서명과 섞이지 않게 한다
  * @param authorizedParty     앱이 서명할 JWS 의 azp(이 앱 식별 값)
  * @param clockSkewSeconds    폰 시계 오차 허용(초). JWS 의 iat 는 서버 시각 ± 이 값 안, exp 는 서버 시각 - 이 값 이후여야 한다
+ * @param recentAuthSeconds   생체 등록을 본인 확인 없이 허용하는 시간(초). Access-Token 발급(iat) 뒤 이 시간 안이거나,
+ *                            본인 확인(step-up OTP) 성공 뒤 이 시간 안이어야 등록 챌린지를 받을 수 있다(그 외 400 STEP_UP_REQUIRED)
  */
 @Validated
 @ConfigurationProperties(prefix = "auth.biometric")
@@ -20,5 +22,6 @@ public record BiometricProperties(
 		@Positive long challengeTtlSeconds,
 		@NotBlank String audience,
 		@NotBlank String authorizedParty,
-		@PositiveOrZero long clockSkewSeconds) {
+		@PositiveOrZero long clockSkewSeconds,
+		@Positive long recentAuthSeconds) {
 }

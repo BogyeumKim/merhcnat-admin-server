@@ -1,0 +1,162 @@
+package com.app.demo.auth.application;
+
+import com.app.demo.auth.config.BiometricProperties;
+import com.app.demo.auth.config.OtpProperties;
+import com.app.demo.auth.domain.ContactMasking;
+import com.app.demo.auth.domain.OtpChannel;
+import com.app.demo.auth.domain.OtpHasher;
+import com.app.demo.auth.domain.OtpSender;
+import com.app.demo.auth.domain.StepUpPurpose;
+import com.app.demo.auth.domain.StepUpSession;
+import com.app.demo.auth.domain.StepUpStore;
+import com.app.demo.auth.domain.policy.OtpChannelPolicy;
+import com.app.demo.auth.exception.AuthErrorCode;
+import com.app.demo.global.api.ErrorData;
+import com.app.demo.global.exception.BusinessException;
+import com.app.demo.global.exception.CommonErrorCode;
+import com.app.demo.global.exception.ErrorCode;
+import com.app.demo.global.security.AuthUser;
+import com.app.demo.user.domain.LoginType;
+import com.app.demo.user.domain.User;
+import com.app.demo.user.domain.UserRepository;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+/**
+ * 본인 확인(step-up): 로그인한 사용자가 민감 작업(생체 키 등록) 전에 인증번호로 한 번 더 확인한다. Bearer 필요.
+ * 시작 → 발송 → 확인 순서이고 모든 상태는 로그인 세션(Access-Token jti)에 묶여 세션이 바뀌면 함께 무효가 된다.
+ * <ul>
+ *   <li>로그인 직후(Access-Token iat 뒤 auth.biometric.recent-auth-seconds 안)는 본인 확인 없이 통과한다(recent-auth).</li>
+ *   <li>인증번호 오류는 로그인과 같은 실패 횟수에 합산하고(한도 도달 시 400 ACCOUNT_LOCKED + 세션 삭제), 성공하면 0 으로 되돌린다.</li>
+ *   <li>발송은 세션당 otp.max-sends-per-challenge 회까지(다시 시작해도 줄지 않는다).</li>
+ *   <li>성공 표시는 용도별로 한 번만 쓴다(GETDEL). 오류는 모두 400 이다(로그인 상태는 유지).</li>
+ * </ul>
+ * 실패 횟수가 롤백되면 안 되므로 트랜잭션으로 묶지 않는다.
+ */
+@Service
+@RequiredArgsConstructor
+public class StepUpService {
+
+	/** 인증번호 만료 후에도 본인 확인을 이만큼 더 유지해 입력 도중 만료되지 않게 한다(로그인 MFA 챌린지와 같은 규칙) */
+	private static final long GRACE_SECONDS = 60;
+
+	private final UserRepository users;
+	private final StepUpStore store;
+	private final OtpSender sender;
+	private final OtpHasher hasher;
+	private final OtpCodeGenerator codes;
+	private final AccountLockService accountLock;
+	private final OtpProperties otpProps;
+	private final BiometricProperties bioProps;
+	private final Clock clock;
+
+	/** 로그인 직후이거나 본인 확인 성공 표시(이 용도, 한 번 소진)가 있어야 통과. 아니면 400 STEP_UP_REQUIRED */
+	public void requireRecentAuth(AuthUser auth, StepUpPurpose purpose) {
+		if (isRecentlyAuthenticated(auth)) {
+			return; // 성공 표시는 건드리지 않는다(짧은 TTL 로 저절로 사라진다)
+		}
+		if (!store.consumeVerified(auth.getJti(), purpose)) {
+			throw new BusinessException(AuthErrorCode.STEP_UP_REQUIRED);
+		}
+	}
+
+	/** 본인 확인 시작: 받을 수 있는 수단을 돌려주고 새로 시작한다(이전 인증번호 폐기, 발송 횟수는 유지) */
+	public StepUpStartResult start(AuthUser auth) {
+		User user = messageUser(auth);
+		long now = nowSeconds();
+		long ttl = otpProps.challengeTtlSeconds();
+		store.save(auth.getJti(), new StepUpSession(user.getUserId(), now, now + ttl, null, 0), Duration.ofSeconds(ttl));
+		List<ChannelOption> channels = OtpChannel.availableFor(LoginType.MESSAGE, user).stream()
+				.map(channel -> ChannelOption.of(channel, user))
+				.toList();
+		return StepUpStartResult.with().channels(channels).expiresInSeconds(ttl).create();
+	}
+
+	/** 인증번호 발송: 진행 중 확인 → 수단 → 발송 횟수 → 해시 저장 → 발송 */
+	public StepUpSentResult send(AuthUser auth, StepUpSendCommand cmd) {
+		StepUpSession session = activeSession(auth);
+		User user = messageUser(auth);
+		Optional<ErrorCode> channelRejection = OtpChannelPolicy.checkSendable(user, cmd.getChannel());
+		if (channelRejection.isPresent()) {
+			throw new BusinessException(channelRejection.orElseThrow());
+		}
+		OtpChannel channel = Objects.requireNonNull(cmd.getChannel()); // 정책이 null(알 수 없는 값)을 거절했다
+		String destination = channel.contactOf(user).orElseThrow(() -> new BusinessException(AuthErrorCode.OTP_CHANNEL_INVALID));
+		if (store.incrementSends(auth.getJti(), auth.getExpiresAt()) > otpProps.maxSendsPerChallenge()) {
+			throw new BusinessException(AuthErrorCode.STEP_UP_SEND_LIMIT_EXCEEDED);
+		}
+
+		String code = codes.generate();
+		saveOtp(auth.getJti(), session, hasher.hash(user.getUserId(), code));
+		sender.send(channel, destination, code);
+		return StepUpSentResult.with()
+				.channel(channel)
+				.maskedDestination(ContactMasking.mask(channel, destination))
+				.expiresInSeconds(otpProps.ttlSeconds())
+				.resendAfterSeconds(otpProps.resendHintSeconds())
+				.create();
+	}
+
+	/**
+	 * 인증번호 확인(예약 → 비교 → 성공 시 환불). 성공하면 진행 중 상태를 지우고(같은 번호 재사용 불가) 실패 횟수를 0 으로 되돌린 뒤
+	 * 생체 등록용 성공 표시를 남긴다.
+	 *
+	 * @return 성공 표시 유효시간(초). 이 안에 등록 챌린지를 받아야 한다
+	 */
+	public long verify(AuthUser auth, StepUpVerifyCommand cmd) {
+		StepUpSession session = activeSession(auth);
+		String stored = session.otpHash();
+		if (stored == null || session.otpExpiresAt() <= nowSeconds()) {
+			throw new BusinessException(AuthErrorCode.STEP_UP_OTP_EXPIRED);
+		}
+		String userId = auth.getUserId();
+		accountLock.verifySecret(userId, () -> hasher.matches(userId, cmd.getOtp(), stored),
+				remaining -> new BusinessException(AuthErrorCode.STEP_UP_OTP_INVALID, ErrorData.remaining(remaining)));
+
+		store.delete(auth.getJti());
+		users.resetFailCount(userId);
+		long ttl = bioProps.recentAuthSeconds();
+		store.markVerified(auth.getJti(), StepUpPurpose.BIO_ENROLL, Duration.ofSeconds(ttl));
+		return ttl;
+	}
+
+	/** 새 인증번호를 저장하고 유효 시각을 (인증번호 만료 + 60초)까지 연장한다. 줄이지 않고, 시작 + 절대 상한은 넘지 않는다 */
+	private void saveOtp(String jti, StepUpSession session, String otpHash) {
+		long now = nowSeconds();
+		long otpExpiresAt = now + otpProps.ttlSeconds();
+		long cap = session.startedAt() + otpProps.challengeMaxSeconds();
+		long expiresAt = Math.min(Math.max(session.expiresAt(), otpExpiresAt + GRACE_SECONDS), cap);
+		store.save(jti, session.withOtp(otpHash, otpExpiresAt, expiresAt), Duration.ofSeconds(expiresAt - now));
+	}
+
+	/** 이 세션·이 사용자의 진행 중인 본인 확인. 없거나 끝났으면 400 STEP_UP_EXPIRED */
+	private StepUpSession activeSession(AuthUser auth) {
+		long now = nowSeconds();
+		return store.find(auth.getJti())
+				.filter(session -> session.userId().equals(auth.getUserId()) && session.expiresAt() > now)
+				.orElseThrow(() -> new BusinessException(AuthErrorCode.STEP_UP_EXPIRED));
+	}
+
+	/** 인증번호로 확인하는 계정(MESSAGE)만. TOTP 등은 400 UNSUPPORTED_LOGIN_TYPE(생체 로그인 대상이 아니다) */
+	private User messageUser(AuthUser auth) {
+		User user = users.findById(auth.getUserId()).orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHORIZED));
+		if (user.loginType().filter(type -> type == LoginType.MESSAGE).isEmpty()) {
+			throw new BusinessException(AuthErrorCode.UNSUPPORTED_LOGIN_TYPE);
+		}
+		return user;
+	}
+
+	/** 로그인(Access-Token 발급) 뒤 recent-auth 시간 안인지. 토큰은 로그인 완료·비밀번호 변경 때만 발급된다 */
+	private boolean isRecentlyAuthenticated(AuthUser auth) {
+		return !clock.instant().isAfter(auth.getIssuedAt().plusSeconds(bioProps.recentAuthSeconds()));
+	}
+
+	private long nowSeconds() {
+		return clock.instant().getEpochSecond();
+	}
+}

@@ -4,6 +4,7 @@ import com.app.demo.auth.domain.BiometricChallenge;
 import com.app.demo.auth.domain.BiometricKey;
 import com.app.demo.auth.domain.BiometricPurpose;
 import com.app.demo.auth.domain.BiometricSignatureVerifier;
+import com.app.demo.auth.domain.StepUpPurpose;
 import com.app.demo.auth.exception.AuthErrorCode;
 import com.app.demo.global.exception.BusinessException;
 import com.app.demo.global.exception.CommonErrorCode;
@@ -28,7 +29,8 @@ import org.springframework.stereotype.Service;
 
 /**
  * 생체 로그인 키 등록·해제 (Bearer 필요). 대상은 로그인 유형 MESSAGE 이고 OTP 로 등록된 기기(기기 비밀키 보유)뿐이다(TOTP 제외).
- * 비밀번호 재확인은 하지 않는다(사용자 결정). 대신 등록 챌린지를 이 세션·이 기기에 묶고, 기기 비밀키와 새 키의 서명을 확인한 뒤
+ * 비밀번호 재확인은 하지 않는다(사용자 결정). 로그인 직후가 아니면 인증번호 본인 확인(step-up)을 거친다(사용자 결정 2026-12-03).
+ * 등록 챌린지를 이 세션·이 기기에 묶고, 기기 비밀키와 새 키의 서명을 확인한 뒤
  * 조건부 UPDATE 한 문장으로 저장해 그 사이 기기가 바뀌었으면 저장하지 않는다.
  */
 @Service
@@ -39,14 +41,17 @@ public class BiometricEnrollService {
 	private final UserInfoRepository infos;
 	private final BiometricChallengeService challenges;
 	private final BiometricSignatureVerifier signatures;
+	private final StepUpService stepUps;
 	private final Clock clock;
 
 	/**
 	 * 등록 챌린지 발급. 이 세션(jti)·이 기기(토큰의 기기 해시)에서만 쓸 수 있다.
 	 * 지금 등록된 키 ID 를 챌린지에 담아, 발급 뒤 해제·재등록이 있었으면 이 챌린지로는 저장하지 않는다.
+	 * 로그인 직후(recent-auth)가 아니면 본인 확인(step-up) 성공 표시를 한 번 소진해야 한다(없으면 400 STEP_UP_REQUIRED).
 	 */
 	public BiometricChallengeResult issueEnrollChallenge(AuthUser auth) {
 		String deviceIdHash = tokenDeviceIdHash(auth);
+		stepUps.requireRecentAuth(auth, StepUpPurpose.BIO_ENROLL);
 		String enrolledKeyId = infos.find(auth.getUserId()).map(UserInfo::getBioKeyId).orElse(null);
 		return challenges.issue(BiometricPurpose.ENROLL, deviceIdHash, auth.getUserId(), auth.getJti(), enrolledKeyId);
 	}

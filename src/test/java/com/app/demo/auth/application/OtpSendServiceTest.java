@@ -36,8 +36,9 @@ class OtpSendServiceTest {
 	private final OtpSender sender = mock(OtpSender.class);
 	private final OtpHasher hasher = mock(OtpHasher.class);
 	private final ChallengeService challenges = mock(ChallengeService.class);
-	private final OtpSendService service = new OtpSendService(infos, sender, hasher,
-			new OtpProperties(6, 300, 900, 180, 60, 5, "test-hash-secret", null), challenges, CLOCK);
+	private final OtpProperties otpProps = new OtpProperties(6, 300, 900, 180, 60, 5, "test-hash-secret", null);
+	private final OtpSendService service = new OtpSendService(infos, sender, hasher, otpProps, challenges,
+			new OtpCodeGenerator(otpProps), CLOCK);
 
 	@Test
 	@DisplayName("알 수 없는 수단·쓸 수 없는 수단은 400 OTP_CHANNEL_INVALID, TOTP 계정의 TOTP 발송은 400 OTP_CHANNEL_NOT_SENDABLE")

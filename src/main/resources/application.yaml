@@ -70,6 +70,7 @@ auth:
     audience: demo-api         #   앱이 서명할 JWS(ES256) 의 aud(이 서버)
     authorized-party: app.demo.merchant   # 앱이 서명할 JWS 의 azp(이 앱)
     clock-skew-seconds: 300    #   폰 시계 오차 허용: iat 는 서버 시각 ±300초, exp 는 서버 시각 -300초 이후
+    recent-auth-seconds: 300   #   생체 등록을 본인 확인 없이 허용하는 시간: 로그인(Access-Token iat) 뒤, 또는 step-up OTP 성공 뒤 이 시간 안
 
 otp:
   length: 6                    # SMS/카카오 OTP 자릿수

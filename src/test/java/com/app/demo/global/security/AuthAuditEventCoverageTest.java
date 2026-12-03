@@ -20,7 +20,9 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 class AuthAuditEventCoverageTest {
 
 	/** 로그인 단계 밖이지만 감사 대상인 계정 관리 경로 */
-	private static final Set<String> ACCOUNT_PATHS = Set.of("/api/users/me/password", "/api/devices/me");
+	private static final Set<String> ACCOUNT_PATHS = Set.of("/api/users/me/password", "/api/devices/me",
+			"/api/users/me/biometric", "/api/users/me/biometric/challenge",
+			"/api/users/me/step-up", "/api/users/me/step-up/otp/send", "/api/users/me/step-up/otp/verify");
 
 	@Autowired
 	@Qualifier("requestMappingHandlerMapping") // 앱 컨트롤러 매핑(actuator 매핑 제외)

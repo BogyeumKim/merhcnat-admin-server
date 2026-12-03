@@ -12,7 +12,6 @@ import com.app.demo.global.exception.ErrorCode;
 import com.app.demo.user.domain.User;
 import com.app.demo.user.domain.UserInfo;
 import com.app.demo.user.domain.UserInfoRepository;
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Objects;
@@ -29,7 +28,6 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class OtpSendService {
 
-	private static final SecureRandom RANDOM = new SecureRandom();
 	/** OTP 만료 후에도 챌린지를 이만큼 더 유지해 입력 도중 만료되지 않게 한다 */
 	private static final long CHALLENGE_GRACE_SECONDS = 60;
 
@@ -38,6 +36,7 @@ public class OtpSendService {
 	private final OtpHasher hasher;
 	private final OtpProperties otpProps;
 	private final ChallengeService challenges;
+	private final OtpCodeGenerator codes;
 	private final Clock clock;
 
 	public OtpSentResult sendOtp(OtpSendCommand cmd) {
@@ -56,7 +55,7 @@ public class OtpSendService {
 		// ── [3단계] 발송: 횟수 예약 → 해시 저장 → 발송 ──
 		LocalDateTime now = LocalDateTime.now(clock);
 		int remainingSends = reserveSend(ch, now);
-		String code = generateCode();
+		String code = codes.generate();
 		String codeHash = hasher.hash(user.getUserId(), code); // 평문은 저장하지 않고 해시만 저장
 		LocalDateTime expiresAt = now.plusSeconds(otpProps.ttlSeconds());
 		infos.saveOtp(user.getUserId(), codeHash, channel.name(), expiresAt, now);
@@ -115,18 +114,5 @@ public class OtpSendService {
 				.maskedDestination(maskedDestination)
 				.maskedPhone(maskedPhone)
 				.create();
-	}
-
-	/** 암호학적으로 안전한 난수로 OTP 숫자열 생성. [개발용] 고정 OTP 가 설정되어 있으면 그 값을 쓴다. */
-	private String generateCode() {
-		String fixed = otpProps.devFixedCode();
-		if (otpProps.hasDevFixedCode() && fixed != null) {
-			return fixed;
-		}
-		StringBuilder sb = new StringBuilder(otpProps.length());
-		for (int i = 0; i < otpProps.length(); i++) {
-			sb.append(RANDOM.nextInt(10));
-		}
-		return sb.toString();
 	}
 }

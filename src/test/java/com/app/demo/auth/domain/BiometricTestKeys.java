@@ -23,7 +23,7 @@ import lombok.experimental.UtilityClass;
 public class BiometricTestKeys {
 
 	/** application.yaml 과 같은 값(테스트 서비스 조립용) */
-	public final BiometricProperties PROPS = new BiometricProperties(120, "demo-api", "app.demo.merchant", 300);
+	public final BiometricProperties PROPS = new BiometricProperties(120, "demo-api", "app.demo.merchant", 300, 300);
 
 	public KeyPair ecKeyPair(String curve) {
 		try {

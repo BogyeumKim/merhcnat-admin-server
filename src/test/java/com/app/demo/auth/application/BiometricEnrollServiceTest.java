@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -13,6 +14,7 @@ import static org.mockito.Mockito.verify;
 import com.app.demo.auth.domain.BiometricKey;
 import com.app.demo.auth.domain.BiometricPurpose;
 import com.app.demo.auth.domain.BiometricTestKeys;
+import com.app.demo.auth.domain.StepUpPurpose;
 import com.app.demo.auth.infrastructure.NimbusBiometricSignatureVerifier;
 import com.app.demo.auth.exception.AuthErrorCode;
 import com.app.demo.global.exception.BusinessException;
@@ -51,8 +53,9 @@ class BiometricEnrollServiceTest {
 	private final UserInfoRepository infos = mock(UserInfoRepository.class);
 	private final BiometricChallengeService challenges =
 			new BiometricChallengeService(new InMemoryBiometricChallengeStore(), BiometricTestKeys.PROPS, clock);
+	private final StepUpService stepUps = mock(StepUpService.class);
 	private final BiometricEnrollService service = new BiometricEnrollService(users, infos, challenges,
-			new NimbusBiometricSignatureVerifier(BiometricTestKeys.PROPS, clock), clock);
+			new NimbusBiometricSignatureVerifier(BiometricTestKeys.PROPS, clock), stepUps, clock);
 
 	private final AuthUser auth = authUser("jti-1");
 	private final KeyPair pair = BiometricTestKeys.p256();
@@ -167,9 +170,18 @@ class BiometricEnrollServiceTest {
 	@Test
 	@DisplayName("기기 없이 발급된 토큰은 챌린지도 받을 수 없다(400 DEVICE_REQUIRED)")
 	void tokenWithoutDevice() {
-		AuthUser noDevice = AuthUser.with().userId(USER_ID).jti("jti-1").expiresAt(clock.instant()).create();
+		AuthUser noDevice = AuthUser.with().userId(USER_ID).jti("jti-1").issuedAt(clock.instant()).expiresAt(clock.instant()).create();
 
 		assertError(() -> service.issueEnrollChallenge(noDevice), UserErrorCode.DEVICE_NOT_IN_TOKEN);
+	}
+
+	@Test
+	@DisplayName("로그인 직후가 아니고 본인 확인도 없으면 400 STEP_UP_REQUIRED, 챌린지를 발급하지 않는다")
+	void stepUpRequired() {
+		willThrow(new BusinessException(AuthErrorCode.STEP_UP_REQUIRED)).given(stepUps).requireRecentAuth(auth, StepUpPurpose.BIO_ENROLL);
+
+		assertError(() -> service.issueEnrollChallenge(auth), AuthErrorCode.STEP_UP_REQUIRED);
+		verify(infos, never()).find(any());
 	}
 
 	private BiometricEnrollCommand command(BiometricChallengeResult challenge, String jws) {
@@ -178,7 +190,7 @@ class BiometricEnrollServiceTest {
 	}
 
 	private AuthUser authUser(String jti) {
-		return AuthUser.with().userId(USER_ID).deviceIdHash(Sha256.hex(DEVICE_ID)).jti(jti).expiresAt(clock.instant()).create();
+		return AuthUser.with().userId(USER_ID).deviceIdHash(Sha256.hex(DEVICE_ID)).jti(jti).issuedAt(clock.instant()).expiresAt(clock.instant()).create();
 	}
 
 	private static User user(int loginType) {
