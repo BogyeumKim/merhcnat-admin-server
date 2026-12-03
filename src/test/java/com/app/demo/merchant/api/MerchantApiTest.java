@@ -182,7 +182,7 @@ class MerchantApiTest {
 	}
 
 	private MockHttpServletRequestBuilder auth(MockHttpServletRequestBuilder request, String userId, UserRole role) {
-		AccessToken token = tokens.createAccessToken(userId, role.getCode(), "merchant-api-device");
+		AccessToken token = tokens.createAccessToken(userId, role.getCode(), "merchant-api-device", Instant.now());
 		sessions.save(userId, Session.with().jti(token.getJti()).issuedAt(Instant.now()).create(), Duration.ofMinutes(5));
 		return request.header("Authorization", "Bearer " + token.getValue())
 				.header("X-App-Version", "9.9.9")

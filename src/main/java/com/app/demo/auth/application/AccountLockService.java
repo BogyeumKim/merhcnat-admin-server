@@ -105,6 +105,16 @@ public class AccountLockService {
 		throw onFailure.apply(remaining);
 	}
 
+	/**
+	 * 인증(2단계·본인 확인) 성공 뒤 오류 횟수를 0 으로. 그 사이 다른 요청으로 잠겼으면 풀지 않고 400 ACCOUNT_LOCKED 를 던진다
+	 * (무조건 0 으로 쓰면 동시에 일어난 잠금이 풀린다).
+	 */
+	public void clearFailCount(String userId) {
+		if (!users.resetFailCount(userId, maxFailCount())) {
+			throw alreadyLocked(userId);
+		}
+	}
+
 	/** 이미 잠긴 계정이면 400 ACCOUNT_LOCKED (챌린지 단계 진입 시 확인. 비밀번호를 이미 확인한 뒤라 잠금 사실을 알려도 된다) */
 	public void checkLocked(User user) {
 		if (user.isLocked(maxFailCount())) {

@@ -16,6 +16,8 @@ import com.app.demo.auth.api.dto.AuthSessionResponse;
 import com.app.demo.auth.config.AuthProperties;
 import com.app.demo.auth.domain.AccessToken;
 import com.app.demo.auth.domain.TokenProvider;
+import com.app.demo.auth.exception.AuthErrorCode;
+import com.app.demo.global.exception.BusinessException;
 import com.app.demo.global.security.Sha256;
 import com.app.demo.user.domain.DeviceInfo;
 import com.app.demo.user.domain.DeviceState;
@@ -23,7 +25,6 @@ import com.app.demo.user.domain.UseType;
 import com.app.demo.user.domain.User;
 import com.app.demo.user.domain.UserInfo;
 import com.app.demo.user.domain.UserInfoRepository;
-import com.app.demo.user.domain.UserRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -33,7 +34,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -47,12 +50,12 @@ class LoginCompletionTest {
 	private static final DeviceInfo DEVICE = DeviceInfo.of("device-1", "ANDROID", null, null, null);
 
 	private final Clock clock = Clock.fixed(Instant.parse("2026-11-29T00:00:00Z"), ZoneId.of("Asia/Seoul"));
-	private final UserRepository users = mock(UserRepository.class);
+	private final AccountLockService accountLock = mock(AccountLockService.class);
 	private final UserInfoRepository infos = mock(UserInfoRepository.class);
 	private final TokenProvider tokens = mock(TokenProvider.class);
 	private final SessionService sessions = mock(SessionService.class);
 	private final CountingTransactionManager txManager = new CountingTransactionManager();
-	private final LoginCompletion completion = new LoginCompletion(users, infos, tokens, new AuthProperties(5, 90, 15, 300),
+	private final LoginCompletion completion = new LoginCompletion(accountLock, infos, tokens, new AuthProperties(5, 90, 15, 300),
 			sessions, new TransactionTemplate(txManager), clock);
 
 	private final User user = User.with().userId(USER_ID).loginTypeCode(1).userType(1).oldPasswords(List.of())
@@ -61,7 +64,7 @@ class LoginCompletionTest {
 
 	@BeforeEach
 	void setUp() {
-		given(tokens.createAccessToken(eq(USER_ID), eq(1), any())).willReturn(token);
+		given(tokens.createAccessToken(eq(USER_ID), eq(1), any(), any())).willReturn(token);
 	}
 
 	@Test
@@ -72,8 +75,8 @@ class LoginCompletionTest {
 		String secret = completed.session().getDeviceSecret();
 		assertThat(secret).isNotBlank();
 		assertThat(completed.session().getDeviceState()).isEqualTo(DeviceState.MATCH);
-		InOrder order = inOrder(users, infos, sessions);
-		order.verify(users).resetFailCount(USER_ID);
+		InOrder order = inOrder(accountLock, infos, sessions);
+		order.verify(accountLock).clearFailCount(USER_ID);
 		order.verify(infos).registerDevice(USER_ID, DEVICE, Sha256.hex(secret));
 		order.verify(sessions).start(eq(USER_ID), eq(token), any()); // 세션 교체는 DB 기록 뒤
 		assertThat(txManager.commits).isEqualTo(1);
@@ -100,7 +103,7 @@ class LoginCompletionTest {
 		LoginStep.Completed completed = completion.completeVerified(user, DEVICE);
 
 		assertThat(completed.accessToken()).isEqualTo("access");
-		verify(users, times(2)).resetFailCount(USER_ID); // 롤백된 첫 트랜잭션까지 처음부터 다시
+		verify(accountLock, times(2)).clearFailCount(USER_ID); // 롤백된 첫 트랜잭션까지 처음부터 다시
 		assertThat(txManager.rollbacks).isEqualTo(1);
 		assertThat(txManager.commits).isEqualTo(1);
 	}
@@ -115,6 +118,39 @@ class LoginCompletionTest {
 		verify(infos, times(2)).registerDevice(eq(USER_ID), eq(DEVICE), any());
 		verify(sessions, never()).start(any(), any(), any());
 		assertThat(txManager.commits).isZero();
+	}
+
+	@Test
+	@DisplayName("토큰의 auth_time 은 로그인 완료 시각이다(recent-auth 기준)")
+	void issuesAuthTimeAtCompletion() {
+		completion.completeVerified(user, DEVICE);
+
+		verify(tokens).createAccessToken(eq(USER_ID), eq(1), any(), eq(clock.instant()));
+	}
+
+	@Test
+	@DisplayName("그 사이 다른 요청으로 잠겼으면 잠금을 풀지 않고 400 ACCOUNT_LOCKED, DB 기록은 롤백하고 토큰·세션은 만들지 않는다")
+	void lockedMeanwhileRollsBack() {
+		willThrow(new BusinessException(AuthErrorCode.ACCOUNT_LOCKED)).given(accountLock).clearFailCount(USER_ID);
+
+		assertThatThrownBy(() -> completion.completeVerified(user, DEVICE)).isInstanceOfSatisfying(BusinessException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.ACCOUNT_LOCKED));
+		verify(accountLock, times(1)).clearFailCount(USER_ID); // 재시도 대상 아님
+		verify(sessions, never()).start(any(), any(), any());
+		assertThat(txManager.rollbacks).isEqualTo(1);
+	}
+
+	@Test
+	@DisplayName("잠금 대기 시간 초과(CannotAcquireLockException)는 다시 기다리지 않고 그대로 올린다, 교착은 한 번 재시도")
+	void retriesDeadlockButNotLockWaitTimeout() {
+		willThrow(new CannotAcquireLockException("lock wait timeout"))
+				.given(infos).registerDevice(eq(USER_ID), eq(DEVICE), any());
+		assertThatThrownBy(() -> completion.completeVerified(user, DEVICE)).isInstanceOf(CannotAcquireLockException.class);
+		verify(infos, times(1)).registerDevice(eq(USER_ID), eq(DEVICE), any());
+
+		willThrow(new PessimisticLockingFailureException("deadlock")).willDoNothing()
+				.given(infos).registerDevice(eq(USER_ID), eq(DEVICE), any());
+		assertThat(completion.completeVerified(user, DEVICE).accessToken()).isEqualTo("access");
 	}
 
 	/** 커밋 횟수만 세는 테스트용 트랜잭션 매니저 */

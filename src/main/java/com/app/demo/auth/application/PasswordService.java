@@ -11,9 +11,11 @@ import com.app.demo.global.security.AuthUser;
 import com.app.demo.user.domain.User;
 import com.app.demo.user.domain.UserRepository;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 /**
@@ -66,12 +68,15 @@ public class PasswordService {
 
 		// ── [3단계] 변경: 저장(본인 확인이 끝났으므로 누적 오류 횟수도 함께 0) → 세션 교체 ──
 		users.changePassword(user.getUserId(), newPassword, LocalDateTime.now(clock));
-		return reissueSession(user, deviceIdHash);
+		return reissueSession(user, deviceIdHash, auth.getAuthTime());
 	}
 
-	/** 같은 기기로 새 토큰을 발급하고 세션을 교체한다. 이전 토큰(혹시 남은 다른 토큰 포함)은 즉시 무효가 된다. */
-	private AccessToken reissueSession(User user, String deviceIdHash) {
-		AccessToken token = tokens.createAccessToken(user.getUserId(), user.getUserType(), deviceIdHash);
+	/**
+	 * 같은 기기로 새 토큰을 발급하고 세션을 교체한다. 이전 토큰(혹시 남은 다른 토큰 포함)은 즉시 무효가 된다.
+	 * 2단계 인증 완료 시각(auth_time)은 이전 토큰의 값을 이어받는다 — 비밀번호(지식 요소)만으로 recent-auth 창이 다시 열리지 않게.
+	 */
+	private AccessToken reissueSession(User user, String deviceIdHash, @Nullable Instant authTime) {
+		AccessToken token = tokens.createAccessToken(user.getUserId(), user.getUserType(), deviceIdHash, authTime);
 		sessions.start(user.getUserId(), token, deviceIdHash);
 		return token;
 	}

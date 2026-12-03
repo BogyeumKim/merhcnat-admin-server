@@ -81,8 +81,11 @@ class UserRepositoryImpl implements UserRepository {
 	}
 
 	@Override
-	public void resetFailCount(String userId) {
-		mapper.update(null, byUser(userId).set(UserEntity::getPasswordFailCount, 0));
+	public boolean resetFailCount(String userId, int max) {
+		// 값이 0 으로 같아도 MySQL Connector/J 기본(useAffectedRows=false)은 조건에 맞은 행 수를 돌려준다
+		return mapper.update(null, byUser(userId)
+				.apply("COALESCE(password_fail_count, 0) < {0}", max)
+				.set(UserEntity::getPasswordFailCount, 0)) == 1;
 	}
 
 	@Override

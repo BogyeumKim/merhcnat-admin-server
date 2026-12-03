@@ -89,6 +89,16 @@ class AccountLockServiceTest {
 		verify(users).failCount("no_such_user");
 	}
 
+	@Test
+	@DisplayName("인증 성공 뒤 초기화는 조건부: 그 사이 잠겼으면 풀지 않고 400 ACCOUNT_LOCKED")
+	void clearFailCountKeepsConcurrentLock() {
+		given(users.resetFailCount("unit_user", 5)).willReturn(true);
+		service.clearFailCount("unit_user");
+
+		given(users.resetFailCount("unit_user", 5)).willReturn(false); // 다른 요청이 한도에 도달시킴
+		assertError(() -> service.clearFailCount("unit_user"), AuthErrorCode.ACCOUNT_LOCKED);
+	}
+
 	private static void assertError(org.assertj.core.api.ThrowableAssert.ThrowingCallable call, ErrorCode expected) {
 		assertThatThrownBy(call).isInstanceOfSatisfying(BusinessException.class,
 				e -> assertThat(e.getErrorCode()).isEqualTo(expected));

@@ -25,8 +25,13 @@ public interface UserRepository {
 	/** 현재 오류 횟수 (계정이 없으면 0) */
 	int failCount(String userId);
 
-	/** 최종 로그인 성공 시 오류 횟수 초기화 */
-	void resetFailCount(String userId);
+	/**
+	 * 인증 성공 뒤 오류 횟수 초기화. 그 사이 다른 요청으로 한도(max)에 도달해 잠겼으면 그대로 둔다(조건부 UPDATE 한 문장,
+	 * 동시에 일어난 잠금을 풀지 않는다).
+	 *
+	 * @return 초기화했으면 true, 이미 잠겨 있으면(또는 행이 없으면) false
+	 */
+	boolean resetFailCount(String userId, int max);
 
 	/**
 	 * 비밀번호 변경: old_password1~3 을 한 칸씩 밀고 현재 값을 old_password1 에 넣은 뒤 새 값({@link PasswordHash})·변경 시각을 저장하고

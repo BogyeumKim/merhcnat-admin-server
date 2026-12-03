@@ -80,7 +80,7 @@ class AuthResponseBodyTest {
 	@Test
 	@DisplayName("비밀번호 변경 성공은 data.accessToken 으로 새 토큰을 주고 Access-Token 헤더는 없다")
 	void passwordChangePutsNewTokenInBody() throws Exception {
-		AccessToken current = tokens.createAccessToken(USER, 1, "body-device");
+		AccessToken current = tokens.createAccessToken(USER, 1, "body-device", Instant.now());
 		sessions.save(USER, Session.with().jti(current.getJti()).issuedAt(Instant.now()).create(), Duration.ofMinutes(5));
 		given(passwordService.change(any(AuthUser.class), anyString(), anyString()))
 				.willReturn(AccessToken.with().value("new.jwt.token").jti("new-jti").expiresAt(Instant.now().plusSeconds(60)).create());

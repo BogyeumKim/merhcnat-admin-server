@@ -114,7 +114,7 @@ class LogoutTest {
 
 	/** 로그인 완료와 같은 상태(Access-Token 발급 + 현재 세션 등록)를 만든다 */
 	private String loginAndBearer() {
-		AccessToken token = tokens.createAccessToken(USER, UserRole.MID.getCode(), "logout-probe-device");
+		AccessToken token = tokens.createAccessToken(USER, UserRole.MID.getCode(), "logout-probe-device", Instant.now());
 		sessions.save(USER, Session.with().jti(token.getJti()).issuedAt(Instant.now()).create(), Duration.ofMinutes(5));
 		return "Bearer " + token.getValue();
 	}

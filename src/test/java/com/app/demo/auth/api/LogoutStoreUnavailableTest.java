@@ -19,6 +19,7 @@ import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import java.time.Instant;
 
 /** 세션 저장소(Redis)에 접근할 수 없으면 로그아웃도 다른 인증 요청과 같게 503 SESSION_STORE_UNAVAILABLE 이다. */
 @ActiveProfiles("local")
@@ -40,7 +41,7 @@ class LogoutStoreUnavailableTest {
 	void storeUnavailableIs503() throws Exception {
 		given(sessions.checkAndExtend(anyString(), anyString(), any()))
 				.willThrow(new RedisConnectionFailureException("redis down"));
-		String token = tokens.createAccessToken("zz_logout_down", UserRole.MID.getCode(), "probe").getValue();
+		String token = tokens.createAccessToken("zz_logout_down", UserRole.MID.getCode(), "probe", Instant.now()).getValue();
 
 		mvc.perform(post("/api/auth/logout").header("Authorization", "Bearer " + token))
 				.andExpect(status().isServiceUnavailable())

@@ -2,6 +2,7 @@ package com.app.demo.auth.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -17,10 +18,12 @@ import com.app.demo.user.domain.PasswordHash;
 import com.app.demo.user.domain.UserInfoRepository;
 import com.app.demo.user.infrastructure.persistence.UserEntity;
 import com.app.demo.user.infrastructure.persistence.UserMapper;
+import com.jayway.jsonpath.JsonPath;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -122,6 +125,39 @@ class StepUpApiTest {
 				"event=STEP_UP_START result=SUCCESS status=200", "event=STEP_UP_OTP_SEND result=SUCCESS status=200",
 				"event=STEP_UP_OTP_VERIFY result=SUCCESS status=200");
 		assertThat(output).doesNotContain(PHONE);
+		assertThat(auditLines(output, "event=BIO_ENROLL_CHALLENGE result=SUCCESS"))
+				.anyMatch(line -> line.contains("reason=STEP_UP"))       // 본인 확인 성공 표시로 통과
+				.anyMatch(line -> line.contains("reason=RECENT_AUTH"));  // 2단계 인증 직후라 통과
+	}
+
+	@Test
+	@DisplayName("비밀번호 변경으로 재발급된 토큰은 2단계 인증 시각(auth_time)을 이어받아 300초 창이 다시 열리지 않는다, auth_time 없는 옛 토큰도 본인 확인 필요")
+	void passwordChangeDoesNotReopenRecentAuth() throws Exception {
+		String old = bearer(clock.instant().minusSeconds(301));
+		String body = mvc.perform(put("/api/users/me/password").header("Authorization", old).contentType(MediaType.APPLICATION_JSON)
+						.content("{\"currentPassword\":\"ZzStep1234!\",\"newPassword\":\"ZzStep5678!\"}"))
+				.andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString();
+		String reissued = "Bearer " + JsonPath.<String>read(body, "$.accessToken");
+
+		challenge(reissued).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("STEP_UP_REQUIRED"));
+
+		AccessToken legacy = AccessTokenFixture.withoutAuthTime(jwtProps, clock.instant(), USER, UserRole.MID.getCode(), Sha256.hex(DEVICE_ID));
+		sessions.save(USER, Session.with().jti(legacy.getJti()).issuedAt(clock.instant()).create(), Duration.ofMinutes(5));
+		challenge("Bearer " + legacy.getValue()).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("STEP_UP_REQUIRED"));
+	}
+
+	@Test
+	@DisplayName("정지된 계정은 남은 토큰으로 본인 확인·등록 챌린지를 할 수 없다(400 ACCOUNT_SUSPENDED)")
+	void suspendedAccountRejected() throws Exception {
+		String fresh = bearer(clock.instant());
+		UserEntity entity = userMapper.selectById(USER);
+		entity.setUseType(1); // 정지
+		userMapper.updateById(entity);
+
+		mvc.perform(post("/api/users/me/step-up").header("Authorization", fresh))
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("ACCOUNT_SUSPENDED"));
+		challenge(fresh).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("ACCOUNT_SUSPENDED"));
 	}
 
 	@Test
@@ -171,6 +207,11 @@ class StepUpApiTest {
 
 		challenge(old).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("SESSION_REPLACED"));
 		challenge(replaced).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("STEP_UP_REQUIRED"));
+	}
+
+	/** 이 조건을 포함한 감사 로그 줄들 */
+	private static List<String> auditLines(CapturedOutput output, String contains) {
+		return output.getOut().lines().filter(line -> line.contains(contains)).toList();
 	}
 
 	private ResultActions challenge(String bearer) throws Exception {

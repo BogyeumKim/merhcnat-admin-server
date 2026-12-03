@@ -281,7 +281,7 @@ class BiometricApiTest {
 
 	/** 로그인 완료와 같은 상태(이 기기로 Access-Token 발급 + 현재 세션 등록) */
 	private String bearer() {
-		AccessToken token = tokens.createAccessToken(USER, UserRole.MID.getCode(), Sha256.hex(DEVICE_ID));
+		AccessToken token = tokens.createAccessToken(USER, UserRole.MID.getCode(), Sha256.hex(DEVICE_ID), Instant.now());
 		sessions.save(USER, Session.with().jti(token.getJti()).issuedAt(Instant.now()).create(), Duration.ofMinutes(5));
 		return "Bearer " + token.getValue();
 	}

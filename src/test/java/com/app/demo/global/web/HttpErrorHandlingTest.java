@@ -69,7 +69,7 @@ class HttpErrorHandlingTest {
 
 	@BeforeEach
 	void login() {
-		AccessToken token = tokens.createAccessToken(USER, 1, "probe-device");
+		AccessToken token = tokens.createAccessToken(USER, 1, "probe-device", Instant.now());
 		sessions.save(USER, Session.with().jti(token.getJti()).issuedAt(Instant.now()).create(), Duration.ofMinutes(5));
 		bearer = "Bearer " + token.getValue();
 	}

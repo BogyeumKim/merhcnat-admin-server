@@ -59,6 +59,8 @@ import org.springframework.stereotype.Component;
 class JwtTokenProvider implements TokenProvider {
 
 	private static final String TYP = "typ";
+	/** 2단계 인증 완료 시각(OIDC 표준 클레임, epoch 초) */
+	private static final String AUTH_TIME = "auth_time";
 	private static final String ACCESS = "access";
 	private static final String MFA = "mfa";
 	private static final String PASSWORD_CHANGE = "pwc";
@@ -91,7 +93,7 @@ class JwtTokenProvider implements TokenProvider {
 	}
 
 	@Override
-	public AccessToken createAccessToken(String userId, @Nullable Integer userType, String deviceIdHash) {
+	public AccessToken createAccessToken(String userId, @Nullable Integer userType, String deviceIdHash, @Nullable Instant authTime) {
 		Instant now = clock.instant();
 		Instant expiresAt = now.plus(accessTokenTtl);
 		String jti = UUID.randomUUID().toString();
@@ -106,6 +108,9 @@ class JwtTokenProvider implements TokenProvider {
 		if (userType != null) {
 			claims.claim("userType", userType);
 		}
+		if (authTime != null) {
+			claims.claim(AUTH_TIME, authTime.getEpochSecond()); // OIDC 표준 클레임(epoch 초)
+		}
 		String value = sign(accessEncoder, accessKey, claims.build());
 		return AccessToken.with()
 				.value(value)
@@ -119,9 +124,8 @@ class JwtTokenProvider implements TokenProvider {
 		return decode(accessDecoder, token).map(jwt -> {
 			String subject = jwt.getSubject();
 			String jti = jwt.getId();
-			Instant iat = jwt.getIssuedAt();
 			Instant exp = jwt.getExpiresAt();
-			if (subject == null || jti == null || iat == null || exp == null) {
+			if (subject == null || jti == null || exp == null) {
 				return null;
 			}
 			String deviceIdHash = jwt.getClaimAsString("dvh");
@@ -130,7 +134,7 @@ class JwtTokenProvider implements TokenProvider {
 					.userId(subject)
 					.deviceIdHash(deviceIdHash)
 					.jti(jti)
-					.issuedAt(iat)
+					.authTime(instantClaim(jwt, AUTH_TIME))
 					.expiresAt(exp)
 					.role(UserRole.fromCode(userType).orElse(null))
 					.create();
@@ -251,6 +255,11 @@ class JwtTokenProvider implements TokenProvider {
 	/** 숫자 클레임(JSON 숫자는 Long 으로 읽힌다)을 Integer 로. 없거나 숫자가 아니면 null */
 	private static @Nullable Integer intClaim(Jwt jwt, String name) {
 		return jwt.getClaims().get(name) instanceof Number n ? n.intValue() : null;
+	}
+
+	/** epoch 초 숫자 클레임을 Instant 로. 없거나 숫자가 아니면 null(auth_time 이 없던 배포 전 토큰) */
+	private static @Nullable Instant instantClaim(Jwt jwt, String name) {
+		return jwt.getClaims().get(name) instanceof Number n ? Instant.ofEpochSecond(n.longValue()) : null;
 	}
 
 	private static void putIfPresent(JwtClaimsSet.Builder claims, String name, @Nullable String value) {

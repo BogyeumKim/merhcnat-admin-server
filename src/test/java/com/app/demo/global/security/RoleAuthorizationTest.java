@@ -108,7 +108,7 @@ class RoleAuthorizationTest {
 
 	/** 지정한 user_type 으로 Access-Token 을 만들고 현재 세션으로 등록한다 */
 	private String bearer(@Nullable Integer userType) {
-		AccessToken token = tokens.createAccessToken(USER, userType, "role-probe-device");
+		AccessToken token = tokens.createAccessToken(USER, userType, "role-probe-device", Instant.now());
 		sessions.save(USER, Session.with().jti(token.getJti()).issuedAt(Instant.now()).create(), Duration.ofMinutes(5));
 		return "Bearer " + token.getValue();
 	}

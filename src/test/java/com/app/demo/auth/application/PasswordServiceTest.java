@@ -48,7 +48,10 @@ class PasswordServiceTest {
 			new AccountLockService(users, mock(UserInfoRepository.class), sessions, authProps, clock);
 	private final PasswordService service = new PasswordService(users, accountLock, sessions, tokens, clock);
 
-	private final AuthUser auth = AuthUser.with().userId(USER_ID).deviceIdHash("dvh").jti("old-jti")
+	/** 이 토큰의 2단계 인증 완료 시각(auth_time). 비밀번호 변경으로 재발급해도 바뀌지 않아야 한다 */
+	private static final Instant AUTH_TIME = Instant.parse("2026-11-28T09:00:00Z");
+
+	private final AuthUser auth = AuthUser.with().userId(USER_ID).deviceIdHash("dvh").jti("old-jti").authTime(AUTH_TIME)
 			.expiresAt(Instant.parse("2026-11-30T00:00:00Z")).create();
 
 	@BeforeEach
@@ -81,10 +84,10 @@ class PasswordServiceTest {
 	}
 
 	@Test
-	@DisplayName("성공하면 저장(오류 횟수 초기화 포함)하고 같은 기기로 새 토큰을 발급해 세션을 교체한다")
+	@DisplayName("성공하면 저장(오류 횟수 초기화 포함)하고 같은 기기로 새 토큰을 발급해 세션을 교체한다(auth_time 은 이전 토큰 값을 이어받음)")
 	void changesAndReissuesSession() {
 		AccessToken issued = AccessToken.with().value("new-token").jti("new-jti").expiresAt(Instant.parse("2026-11-30T00:00:00Z")).create();
-		given(tokens.createAccessToken(USER_ID, 1, "dvh")).willReturn(issued);
+		given(tokens.createAccessToken(USER_ID, 1, "dvh", AUTH_TIME)).willReturn(issued); // 비밀번호만으로 recent-auth 창을 다시 열지 않는다
 
 		AccessToken token = service.change(auth, CURRENT, "Brand1234!");
 

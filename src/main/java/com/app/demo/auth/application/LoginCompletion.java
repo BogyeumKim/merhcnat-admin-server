@@ -10,10 +10,10 @@ import com.app.demo.user.domain.DeviceState;
 import com.app.demo.user.domain.User;
 import com.app.demo.user.domain.UserInfo;
 import com.app.demo.user.domain.UserInfoRepository;
-import com.app.demo.user.domain.UserRepository;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.Optional;
@@ -21,6 +21,7 @@ import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.core.retry.RetryPolicy;
 import org.springframework.core.retry.RetryTemplate;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Component;
@@ -41,16 +42,20 @@ class LoginCompletion {
 
 	/**
 	 * 두 계정이 같은 기기 ID 로 동시에 로그인을 완료하면 user_info.device_id UNIQUE 에 걸리거나(DuplicateKeyException)
-	 * 행 잠금 경합(교착 등)이 날 수 있다. 상대 트랜잭션이 끝난 뒤 트랜잭션 전체를 한 번만 다시 실행하면
+	 * 교착(MySQL 1213)이 날 수 있다. 상대 트랜잭션이 끝난 뒤 트랜잭션 전체를 한 번만 다시 실행하면
 	 * registerDevice ① 이 상대 행의 기기를 비우고 저장된다. 다시 실패하면 원래 예외 그대로(500) 올린다.
+	 * <p>교착은 PessimisticLockingFailureException 계열로 번역된다(1213 → 폐기 예정인 DeadlockLoserDataAccessException,
+	 * SQLState 40001 → PessimisticLockingFailureException). 잠금 대기 시간 초과(1205·3572 → CannotAcquireLockException)는
+	 * 이미 오래 기다린 뒤라 다시 기다리지 않도록 제외한다.
 	 */
 	private static final RetryTemplate DEVICE_CONFLICT_RETRY = new RetryTemplate(RetryPolicy.builder()
 			.includes(DuplicateKeyException.class, PessimisticLockingFailureException.class)
+			.excludes(CannotAcquireLockException.class)
 			.maxRetries(1)
 			.delay(Duration.ofMillis(50))
 			.build());
 
-	private final UserRepository users;
+	private final AccountLockService accountLock;
 	private final UserInfoRepository infos;
 	private final TokenProvider tokens;
 	private final AuthProperties authProps;
@@ -72,16 +77,20 @@ class LoginCompletion {
 	private String finish(User user, DeviceInfo device, String deviceSecretHash) {
 		recordLogin(user.getUserId(), device, deviceSecretHash);
 		String deviceIdHash = Sha256.hex(device.getDeviceId());
-		AccessToken token = tokens.createAccessToken(user.getUserId(), user.getUserType(), deviceIdHash);
+		Instant authTime = clock.instant(); // 2단계 인증 완료 시각(OIDC auth_time). recent-auth 판정 기준
+		AccessToken token = tokens.createAccessToken(user.getUserId(), user.getUserType(), deviceIdHash, authTime);
 		sessions.start(user.getUserId(), token, deviceIdHash); // 기존 세션(다른 기기 토큰) 교체
 		return token.getValue();
 	}
 
-	/** 로그인 성공 기록(DB). 세 UPDATE 가 함께 반영되거나 함께 취소된다(기기 ID 경합이면 트랜잭션 밖에서 한 번 재시도) */
+	/**
+	 * 로그인 성공 기록(DB). 세 UPDATE 가 함께 반영되거나 함께 취소된다(기기 ID 경합이면 트랜잭션 밖에서 한 번 재시도).
+	 * 그 사이 다른 요청으로 계정이 잠겼으면 잠금을 풀지 않고 400 ACCOUNT_LOCKED 로 전부 취소한다(토큰·세션도 만들지 않음).
+	 */
 	private void recordLogin(String userId, DeviceInfo device, String deviceSecretHash) {
 		LocalDateTime now = LocalDateTime.now(clock);
 		DEVICE_CONFLICT_RETRY.invoke(() -> transactions.executeWithoutResult(_ -> {
-			users.resetFailCount(userId);
+			accountLock.clearFailCount(userId);
 			infos.markLogin(userId, now);
 			infos.registerDevice(userId, device, deviceSecretHash);
 		}));

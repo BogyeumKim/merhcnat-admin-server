@@ -23,8 +23,11 @@ public class AuthUser {
 	/** 토큰 고유 ID. 로그인 세션(Redis)의 jti 와 같아야 유효하다 */
 	private final String jti;
 
-	/** 토큰 발급 시각(iat). 토큰은 로그인 완료·비밀번호 변경 때만 발급하므로 마지막 인증 시각이다(recent-auth 판정) */
-	private final Instant issuedAt;
+	/**
+	 * 2단계 인증(OTP·생체)을 마친 시각(토큰의 OIDC auth_time). 비밀번호 변경으로 재발급된 토큰도 이전 값을 이어받으므로
+	 * 비밀번호만으로는 바뀌지 않는다(recent-auth 판정). 이 클레임이 없던 배포 전 토큰은 null
+	 */
+	private final @Nullable Instant authTime;
 
 	/** 토큰 만료 시각 */
 	private final Instant expiresAt;

@@ -17,7 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <ul>
  *   <li>{@code auth:stepup:{jti}} = 진행 중인 본인 확인 JSON (SET EX)</li>
  *   <li>{@code auth:stepup:sends:{jti}} = 이 세션의 발송 횟수 (INCR, 토큰 만료 시각까지)</li>
- *   <li>{@code auth:stepup:ok:{jti}} = 성공 표시(용도) (SET EX, 소진은 GETDEL 한 번)</li>
+ *   <li>{@code auth:stepup:ok:{jti}:{purpose}} = 성공 표시 (SET EX, 소진은 GETDEL 한 번. 용도마다 키가 달라 다른 용도의 표시를 지우지 않는다)</li>
  * </ul>
  */
 @Component
@@ -57,11 +57,15 @@ class RedisStepUpStore implements StepUpStore {
 
 	@Override
 	public void markVerified(String sessionJti, StepUpPurpose purpose, Duration ttl) {
-		redis.opsForValue().set(VERIFIED_PREFIX + sessionJti, purpose.name(), ttl);
+		redis.opsForValue().set(verifiedKey(sessionJti, purpose), purpose.name(), ttl);
 	}
 
 	@Override
 	public boolean consumeVerified(String sessionJti, StepUpPurpose purpose) {
-		return purpose.name().equals(redis.opsForValue().getAndDelete(VERIFIED_PREFIX + sessionJti));
+		return purpose.name().equals(redis.opsForValue().getAndDelete(verifiedKey(sessionJti, purpose)));
+	}
+
+	private static String verifiedKey(String sessionJti, StepUpPurpose purpose) {
+		return VERIFIED_PREFIX + sessionJti + ":" + purpose.name();
 	}
 }

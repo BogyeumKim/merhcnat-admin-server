@@ -15,12 +15,14 @@ import com.app.demo.global.api.ErrorData;
 import com.app.demo.global.exception.BusinessException;
 import com.app.demo.global.exception.CommonErrorCode;
 import com.app.demo.global.exception.ErrorCode;
+import com.app.demo.global.security.AuthAuditContext;
 import com.app.demo.global.security.AuthUser;
 import com.app.demo.user.domain.LoginType;
 import com.app.demo.user.domain.User;
 import com.app.demo.user.domain.UserRepository;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -45,6 +47,10 @@ public class StepUpService {
 	/** 인증번호 만료 후에도 본인 확인을 이만큼 더 유지해 입력 도중 만료되지 않게 한다(로그인 MFA 챌린지와 같은 규칙) */
 	private static final long GRACE_SECONDS = 60;
 
+	/** 감사 로그 reason: recent-auth 통과 경로(2단계 인증 직후 / 본인 확인 성공 표시 소진) */
+	private static final String RECENT_AUTH = "RECENT_AUTH";
+	private static final String STEP_UP = "STEP_UP";
+
 	private final UserRepository users;
 	private final StepUpStore store;
 	private final OtpSender sender;
@@ -58,11 +64,13 @@ public class StepUpService {
 	/** 로그인 직후이거나 본인 확인 성공 표시(이 용도, 한 번 소진)가 있어야 통과. 아니면 400 STEP_UP_REQUIRED */
 	public void requireRecentAuth(AuthUser auth, StepUpPurpose purpose) {
 		if (isRecentlyAuthenticated(auth)) {
+			AuthAuditContext.reason(RECENT_AUTH); // 감사 로그: 어떤 경로로 통과했는지
 			return; // 성공 표시는 건드리지 않는다(짧은 TTL 로 저절로 사라진다)
 		}
 		if (!store.consumeVerified(auth.getJti(), purpose)) {
 			throw new BusinessException(AuthErrorCode.STEP_UP_REQUIRED);
 		}
+		AuthAuditContext.reason(STEP_UP);
 	}
 
 	/** 본인 확인 시작: 받을 수 있는 수단을 돌려주고 새로 시작한다(이전 인증번호 폐기, 발송 횟수는 유지) */
@@ -109,6 +117,7 @@ public class StepUpService {
 	 * @return 성공 표시 유효시간(초). 이 안에 등록 챌린지를 받아야 한다
 	 */
 	public long verify(AuthUser auth, StepUpVerifyCommand cmd) {
+		messageUser(auth);
 		StepUpSession session = activeSession(auth);
 		String stored = session.otpHash();
 		if (stored == null || session.otpExpiresAt() <= nowSeconds()) {
@@ -119,7 +128,7 @@ public class StepUpService {
 				remaining -> new BusinessException(AuthErrorCode.STEP_UP_OTP_INVALID, ErrorData.remaining(remaining)));
 
 		store.delete(auth.getJti());
-		users.resetFailCount(userId);
+		accountLock.clearFailCount(userId); // 그 사이 잠겼으면 풀지 않고 400 ACCOUNT_LOCKED(성공 표시도 남기지 않음)
 		long ttl = bioProps.recentAuthSeconds();
 		store.markVerified(auth.getJti(), StepUpPurpose.BIO_ENROLL, Duration.ofSeconds(ttl));
 		return ttl;
@@ -142,18 +151,27 @@ public class StepUpService {
 				.orElseThrow(() -> new BusinessException(AuthErrorCode.STEP_UP_EXPIRED));
 	}
 
-	/** 인증번호로 확인하는 계정(MESSAGE)만. TOTP 등은 400 UNSUPPORTED_LOGIN_TYPE(생체 로그인 대상이 아니다) */
+	/**
+	 * 이용 가능하고(잠금 400 ACCOUNT_LOCKED·정지 400 ACCOUNT_SUSPENDED 등은 남은 토큰으로도 막는다) 인증번호로 확인하는 계정(MESSAGE)만.
+	 * TOTP 등은 400 UNSUPPORTED_LOGIN_TYPE(생체 로그인 대상이 아니다)
+	 */
 	private User messageUser(AuthUser auth) {
 		User user = users.findById(auth.getUserId()).orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHORIZED));
+		accountLock.checkLocked(user);
+		accountLock.checkUsable(user);
 		if (user.loginType().filter(type -> type == LoginType.MESSAGE).isEmpty()) {
 			throw new BusinessException(AuthErrorCode.UNSUPPORTED_LOGIN_TYPE);
 		}
 		return user;
 	}
 
-	/** 로그인(Access-Token 발급) 뒤 recent-auth 시간 안인지. 토큰은 로그인 완료·비밀번호 변경 때만 발급된다 */
+	/**
+	 * 2단계 인증(OTP·생체)을 마친 뒤(토큰의 auth_time) recent-auth 시간 안인지. 비밀번호 변경으로 재발급된 토큰은 이전 값을 이어받으므로
+	 * 비밀번호(지식 요소)만으로 창이 다시 열리지 않는다. auth_time 이 없는 배포 전 토큰은 recent 가 아니다(본인 확인 필요)
+	 */
 	private boolean isRecentlyAuthenticated(AuthUser auth) {
-		return !clock.instant().isAfter(auth.getIssuedAt().plusSeconds(bioProps.recentAuthSeconds()));
+		Instant authTime = auth.getAuthTime();
+		return authTime != null && !clock.instant().isAfter(authTime.plusSeconds(bioProps.recentAuthSeconds()));
 	}
 
 	private long nowSeconds() {

@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willAnswer;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -36,6 +37,7 @@ import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntFunction;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -75,8 +77,9 @@ class StepUpServiceTest {
 	}
 
 	@Test
-	@DisplayName("recent-auth: 토큰 발급 뒤 300초까지는 본인 확인 없이 통과(성공 표시는 건드리지 않음), 301초부터 400 STEP_UP_REQUIRED")
+	@DisplayName("recent-auth: 2단계 인증(auth_time) 뒤 300초까지는 본인 확인 없이 통과(성공 표시는 건드리지 않음), 301초부터·auth_time 없는 토큰은 400 STEP_UP_REQUIRED")
 	void recentAuthBoundary() {
+		assertError(() -> service.requireRecentAuth(auth(null), StepUpPurpose.BIO_ENROLL), AuthErrorCode.STEP_UP_REQUIRED);
 		store.markVerified(JTI, StepUpPurpose.BIO_ENROLL, Duration.ofMinutes(5));
 
 		service.requireRecentAuth(auth(now.minusSeconds(300)), StepUpPurpose.BIO_ENROLL);
@@ -103,7 +106,7 @@ class StepUpServiceTest {
 
 		assertThat(ttl).isEqualTo(300);
 		assertThat(store.sessions).doesNotContainKey(JTI);
-		verify(users).resetFailCount(USER_ID);
+		verify(accountLock).clearFailCount(USER_ID);
 		service.requireRecentAuth(oldLogin, StepUpPurpose.BIO_ENROLL);
 		assertError(() -> service.requireRecentAuth(oldLogin, StepUpPurpose.BIO_ENROLL), AuthErrorCode.STEP_UP_REQUIRED); // 1회만
 	}
@@ -120,7 +123,7 @@ class StepUpServiceTest {
 					assertThat(e.getData()).isInstanceOfSatisfying(ErrorData.class, d -> assertThat(d.getRemainingAttempts()).isEqualTo(4));
 				});
 		verify(accountLock).verifySecret(eq(USER_ID), any(), any());
-		verify(users, never()).resetFailCount(any());
+		verify(accountLock, never()).clearFailCount(any());
 		assertThat(store.verified).isEmpty();
 	}
 
@@ -176,9 +179,34 @@ class StepUpServiceTest {
 		assertError(() -> service.start(oldLogin), AuthErrorCode.UNSUPPORTED_LOGIN_TYPE);
 	}
 
-	private static AuthUser auth(Instant issuedAt) {
-		return AuthUser.with().userId(USER_ID).deviceIdHash("dvh").jti(JTI).issuedAt(issuedAt)
-				.expiresAt(issuedAt.plusSeconds(86_400)).create();
+	@Test
+	@DisplayName("잠기거나 정지된 계정은 남은 토큰으로 시작·발송·확인할 수 없다(로그인과 같은 400 ACCOUNT_LOCKED·ACCOUNT_SUSPENDED)")
+	void rejectsUnusableAccount() {
+		service.start(oldLogin);
+		service.send(oldLogin, send(OtpChannel.SMS));
+		willThrow(new BusinessException(AuthErrorCode.ACCOUNT_SUSPENDED)).given(accountLock).checkUsable(any());
+
+		assertError(() -> service.start(oldLogin), AuthErrorCode.ACCOUNT_SUSPENDED);
+		assertError(() -> service.send(oldLogin, send(OtpChannel.SMS)), AuthErrorCode.ACCOUNT_SUSPENDED);
+		assertError(() -> service.verify(oldLogin, verifyCmd("000000")), AuthErrorCode.ACCOUNT_SUSPENDED);
+		verify(accountLock, never()).verifySecret(any(), any(), any());
+	}
+
+	@Test
+	@DisplayName("확인 성공 순간 다른 요청으로 잠겼으면 잠금을 풀지 않고 400 ACCOUNT_LOCKED, 성공 표시도 남기지 않는다")
+	void lockedMeanwhileLeavesNoMarker() {
+		service.start(oldLogin);
+		service.send(oldLogin, send(OtpChannel.SMS));
+		willThrow(new BusinessException(AuthErrorCode.ACCOUNT_LOCKED)).given(accountLock).clearFailCount(USER_ID);
+
+		assertError(() -> service.verify(oldLogin, verifyCmd("000000")), AuthErrorCode.ACCOUNT_LOCKED);
+		assertThat(store.verified).isEmpty();
+	}
+
+	/** authTime = 2단계 인증 완료 시각(토큰 auth_time). null 이면 auth_time 이 없던 배포 전 토큰 */
+	private AuthUser auth(@Nullable Instant authTime) {
+		return AuthUser.with().userId(USER_ID).deviceIdHash("dvh").jti(JTI).authTime(authTime)
+				.expiresAt(now.plusSeconds(86_400)).create();
 	}
 
 	private static StepUpSendCommand send(OtpChannel channel) {

@@ -95,7 +95,7 @@ class JwtTokenProviderTest {
 	void issuesWithKeyLengthAlgorithmAndKid() {
 		JwtTokenProvider provider = new JwtTokenProvider(KEYS_HS512, AT_ISSUE);
 
-		AccessToken token = provider.createAccessToken("user02", 1, "hash2");
+		AccessToken token = provider.createAccessToken("user02", 1, "hash2", null);
 		String mfa = provider.createMfaToken("user02", "jti-2", DeviceInfo.of("dev-2", "IOS", null, null, null), 900);
 
 		assertThat(header(token.getValue())).contains("\"alg\":\"HS512\"").contains("\"kid\":\"access-v1\"");

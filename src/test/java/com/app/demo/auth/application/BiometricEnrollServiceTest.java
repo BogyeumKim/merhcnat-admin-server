@@ -54,8 +54,9 @@ class BiometricEnrollServiceTest {
 	private final BiometricChallengeService challenges =
 			new BiometricChallengeService(new InMemoryBiometricChallengeStore(), BiometricTestKeys.PROPS, clock);
 	private final StepUpService stepUps = mock(StepUpService.class);
+	private final AccountLockService accountLock = mock(AccountLockService.class);
 	private final BiometricEnrollService service = new BiometricEnrollService(users, infos, challenges,
-			new NimbusBiometricSignatureVerifier(BiometricTestKeys.PROPS, clock), stepUps, clock);
+			new NimbusBiometricSignatureVerifier(BiometricTestKeys.PROPS, clock), stepUps, accountLock, clock);
 
 	private final AuthUser auth = authUser("jti-1");
 	private final KeyPair pair = BiometricTestKeys.p256();
@@ -66,6 +67,18 @@ class BiometricEnrollServiceTest {
 				UserInfo.with().userId(USER_ID).deviceId(DEVICE_ID).deviceSecretHash(Sha256.hex(DEVICE_SECRET)).create()));
 		given(users.findById(USER_ID)).willReturn(Optional.of(user(1)));
 		given(infos.enrollBiometric(any(), any(), any(), any(), any(), any())).willReturn(true);
+	}
+
+	@Test
+	@DisplayName("잠기거나 정지된 계정은 남은 토큰으로 등록 챌린지·등록을 할 수 없다(로그인과 같은 400 ACCOUNT_SUSPENDED 등)")
+	void rejectsUnusableAccount() {
+		BiometricChallengeResult issued = service.issueEnrollChallenge(auth);
+		willThrow(new BusinessException(AuthErrorCode.ACCOUNT_SUSPENDED)).given(accountLock).checkUsable(any());
+
+		assertError(() -> service.issueEnrollChallenge(auth), AuthErrorCode.ACCOUNT_SUSPENDED);
+		assertError(() -> service.enroll(auth, command(issued, BiometricTestKeys.jws(pair, issued.getClaims(), clock.instant()))),
+				AuthErrorCode.ACCOUNT_SUSPENDED);
+		verify(infos, never()).enrollBiometric(any(), any(), any(), any(), any(), any());
 	}
 
 	@Test
@@ -170,7 +183,7 @@ class BiometricEnrollServiceTest {
 	@Test
 	@DisplayName("기기 없이 발급된 토큰은 챌린지도 받을 수 없다(400 DEVICE_REQUIRED)")
 	void tokenWithoutDevice() {
-		AuthUser noDevice = AuthUser.with().userId(USER_ID).jti("jti-1").issuedAt(clock.instant()).expiresAt(clock.instant()).create();
+		AuthUser noDevice = AuthUser.with().userId(USER_ID).jti("jti-1").authTime(clock.instant()).expiresAt(clock.instant()).create();
 
 		assertError(() -> service.issueEnrollChallenge(noDevice), UserErrorCode.DEVICE_NOT_IN_TOKEN);
 	}
@@ -190,7 +203,7 @@ class BiometricEnrollServiceTest {
 	}
 
 	private AuthUser authUser(String jti) {
-		return AuthUser.with().userId(USER_ID).deviceIdHash(Sha256.hex(DEVICE_ID)).jti(jti).issuedAt(clock.instant()).expiresAt(clock.instant()).create();
+		return AuthUser.with().userId(USER_ID).deviceIdHash(Sha256.hex(DEVICE_ID)).jti(jti).authTime(clock.instant()).expiresAt(clock.instant()).create();
 	}
 
 	private static User user(int loginType) {
