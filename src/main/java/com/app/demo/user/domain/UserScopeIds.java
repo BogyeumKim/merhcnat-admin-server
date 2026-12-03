@@ -3,8 +3,7 @@ package com.app.demo.user.domain;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 사용자가 볼 수 있는 데이터 범위를 정하는 값(user 테이블의 user_type 과 범위 ID 컬럼).
- * 어느 범위 ID 를 쓰는지는 사용자 종류에 따라 다르다(가맹점 맥락의 범위 조건이 해석한다).
+ * 사용자의 데이터 범위 값(user.user_type 과 범위 ID 컬럼). 어느 ID 를 쓸지는 가맹점 맥락의 범위 조건이 정한다.
  *
  * @param userType 사용자 종류 코드(user.user_type)
  * @param mid      가맹점 계정의 merchant_id

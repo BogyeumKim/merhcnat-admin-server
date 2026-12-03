@@ -10,8 +10,11 @@ import lombok.Getter;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 기기 정보 값 객체. {@link #of} 가 필수값·형식을 검증하므로(fail-fast) 만들어진 DeviceInfo 는 항상 유효하다.
- * deviceId(앱이 최초 실행 때 만든 UUID) 비었거나 64자 초과 → 400 DEVICE_REQUIRED, platform 이 IOS | ANDROID(대소문자 무시) 아니면 → 400 DEVICE_INVALID.
+ * 로그인 기기 정보 값 객체. {@link #of} 가 검증하므로 만들어진 값은 항상 유효하다.
+ * <ul>
+ *   <li>deviceId(앱 최초 실행 때 만든 UUID)가 비었거나 64자 초과 → 400 DEVICE_REQUIRED</li>
+ *   <li>platform 이 IOS | ANDROID(대소문자 무시)가 아님 → 400 DEVICE_INVALID</li>
+ * </ul>
  */
 @Getter
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
@@ -34,7 +37,7 @@ public class DeviceInfo {
 	/** 선택값. DB 컬럼 길이(30)에 맞게 자른다 */
 	private final @Nullable String appVersion;
 
-	/** 검증·정규화해 만든다. ex) ("uuid", "ios", ...) → platform {@code IOS}, ("", "IOS", ...) → DEVICE_REQUIRED */
+	/** 검증·정규화. ex) ("uuid", "ios", ...) → platform {@code IOS}, ("", "IOS", ...) → DEVICE_REQUIRED */
 	public static DeviceInfo of(String deviceId, String platform, @Nullable String osVersion, @Nullable String deviceModel,
 			@Nullable String appVersion) {
 		if (deviceId.isBlank() || deviceId.length() > MAX_DEVICE_ID_LENGTH) {

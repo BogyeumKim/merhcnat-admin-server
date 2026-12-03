@@ -6,7 +6,7 @@ import lombok.Builder;
 import lombok.Getter;
 import org.jspecify.annotations.Nullable;
 
-/** 푸시 설정 갱신 요청. 보낸 필드만 반영한다(알림 끔 → 토큰 삭제, 토큰 → 저장, 둘 다 없음 → 변경 없음). */
+/** 푸시 설정 갱신 명령(보낸 필드만 반영, 규칙은 DeviceService). */
 @Getter
 @Builder(builderMethodName = "with", buildMethodName = "create")
 @AllArgsConstructor(access = AccessLevel.PRIVATE)

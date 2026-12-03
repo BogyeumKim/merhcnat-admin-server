@@ -5,7 +5,7 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 
-/** 기기·푸시 토큰 오류. 모두 400(화면 오류)이고 구체적인 화면은 code 로 분기한다. */
+/** 기기·푸시 토큰 오류. 모두 400(화면 오류)이고 화면은 code 로 분기한다. */
 @Getter
 @RequiredArgsConstructor
 public enum UserErrorCode implements ErrorCode {

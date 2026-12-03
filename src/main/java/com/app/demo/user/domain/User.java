@@ -12,8 +12,8 @@ import lombok.Getter;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 사용자 애그리게이트(회사 운영 user 테이블 기준, 읽기 모델 + 판단 로직).
- * 상태 변경(실패 횟수 증가 등)은 원자성을 위해 {@link UserRepository} 의 의도 명시 메서드로 수행한다.
+ * 사용자(회사 운영 user 테이블): 계정 상태·비밀번호 판단. 상태 변경(오류 횟수·비밀번호)은 원자성을 위해
+ * {@link UserRepository} 의 조건부 UPDATE 로 한다.
  */
 @Getter
 @Builder(builderMethodName = "with", buildMethodName = "create")
@@ -41,16 +41,16 @@ public class User {
 
 	private final @Nullable String totpSecret;
 
-	/** 마지막 비밀번호 변경 시각 (기록이 없으면 null) */
+	/** 마지막 비밀번호 변경 시각(기록이 없으면 null) */
 	private final @Nullable LocalDateTime lastChangePw;
 
-	/** 이전 비밀번호 최대 3개 (최신순, 비어 있는 칸은 제외) */
+	/** 이전 비밀번호 최대 3개(최신순, 빈 칸 제외) */
 	private final List<String> oldPasswords;
 
-	/** 이용 상태 (사용/정지/삭제). 코드표에 없거나 NULL 이면 null */
+	/** 이용 상태(사용/정지/삭제). 코드표에 없거나 NULL 이면 null */
 	private final @Nullable UseType useType;
 
-	/** true 면 발급받은 임시비밀번호 (변경 전에는 로그인 완료 불가) */
+	/** 발급받은 임시비밀번호인지(변경 전에는 로그인 완료 불가) */
 	private final boolean tempPassword;
 
 	public boolean isSuspended() {
@@ -66,17 +66,17 @@ public class User {
 		return useType == UseType.ACTIVE;
 	}
 
-	/** 휴대폰 번호가 등록돼 있는지 (공백만 있으면 없는 것으로 본다) */
+	/** 휴대폰 번호가 있는지(공백만 있으면 없음) */
 	public boolean hasPhone() {
 		return phoneNumber != null && !phoneNumber.isBlank();
 	}
 
-	/** 이메일이 등록돼 있는지 (공백만 있으면 없는 것으로 본다) */
+	/** 이메일이 있는지(공백만 있으면 없음) */
 	public boolean hasEmail() {
 		return email != null && !email.isBlank();
 	}
 
-	/** 누적 오류가 한도 이상이면 잠금 (올바른 비밀번호/OTP 여도 거부) */
+	/** 누적 오류가 한도 이상이면 잠금(올바른 비밀번호·OTP 여도 거부) */
 	public boolean isLocked(int maxFailCount) {
 		return passwordFailCount >= maxFailCount;
 	}
@@ -87,15 +87,13 @@ public class User {
 		return sameHash(hashed, password);
 	}
 
-	/** 재사용 금지: 현재 비밀번호 또는 이전 비밀번호(최근 3개)와 같으면 true */
+	/** 재사용 금지: 현재 또는 이전 비밀번호(최근 3개)와 같으면 true */
 	public boolean passwordReused(String raw) {
 		String hashed = PasswordHash.of(raw);
-		boolean current = sameHash(hashed, password);
-		boolean old = oldPasswords.stream().anyMatch(oldHash -> sameHash(hashed, oldHash));
-		return current || old;
+		return sameHash(hashed, password) || oldPasswords.stream().anyMatch(oldHash -> sameHash(hashed, oldHash));
 	}
 
-	/** 해시 비교는 상수 시간으로 한다(String.equals 는 앞에서부터 다른 글자에서 멈춰 응답 시간으로 값이 드러날 수 있다) */
+	/** 상수 시간 비교(String.equals 는 응답 시간으로 값이 드러날 수 있다) */
 	private static boolean sameHash(String hashed, @Nullable String stored) {
 		if (stored == null) {
 			return false;
@@ -105,16 +103,12 @@ public class User {
 		return MessageDigest.isEqual(left, right);
 	}
 
-	/** 마지막 변경 후 expireDays 일이 지났는지 (변경 기록이 없으면 만료되지 않은 것으로 본다) */
+	/** 마지막 변경 후 expireDays 일이 지났는지(변경 기록이 없으면 만료 아님) */
 	public boolean isPasswordExpired(LocalDateTime now, int expireDays) {
 		return lastChangePw != null && lastChangePw.plusDays(expireDays).isBefore(now);
 	}
 
-	/**
-	 * 새 비밀번호를 등록하기 전에는 로그인을 완료할 수 없는 이유. 임시비밀번호가 만료보다 우선한다.
-	 *
-	 * @return 변경이 필요 없으면 empty
-	 */
+	/** 로그인 완료 전에 비밀번호 변경이 필요한 이유(임시비밀번호가 만료보다 우선). 필요 없으면 empty */
 	public Optional<PasswordChangeReason> passwordChangeReason(LocalDateTime now, int expireDays) {
 		if (tempPassword) {
 			return Optional.of(PasswordChangeReason.TEMP_PASSWORD);
@@ -125,7 +119,7 @@ public class User {
 		return Optional.empty();
 	}
 
-	/** 지원하지 않는 유형이면 empty */
+	/** 인증 유형. 지원하지 않는 코드면 empty */
 	public Optional<LoginType> loginType() {
 		return LoginType.fromCode(loginTypeCode);
 	}

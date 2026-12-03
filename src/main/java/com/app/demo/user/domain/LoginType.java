@@ -14,12 +14,12 @@ public enum LoginType {
 	/** 1: 카카오/SMS/이메일. 생체 키가 등록된 기기에서는 OTP 대신 생체 인증도 쓸 수 있다 */
 	MESSAGE(1);
 
-	/** 기존 MMS 의 SMS. 이메일(1)과 함께 MESSAGE 로 받는다. */
+	/** 기존 MMS 의 SMS. 이메일(1)과 함께 MESSAGE 로 받는다 */
 	private static final int LEGACY_SMS_CODE = 2;
 
 	private final int code;
 
-	/** DB 코드 → 유형. 정의되지 않은 값/NULL 이면 empty (미지원 유형). ex) 1·2 → MESSAGE */
+	/** DB 코드 → 유형. 정의되지 않은 값·NULL 이면 empty(미지원). ex) 1·2 → MESSAGE */
 	public static Optional<LoginType> fromCode(@Nullable Integer code) {
 		if (code == null) {
 			return Optional.empty();

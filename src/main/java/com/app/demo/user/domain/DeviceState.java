@@ -1,6 +1,6 @@
 package com.app.demo.user.domain;
 
-/** 로그인 시도 기기의 등록 상태. */
+/** 로그인 기기의 등록 상태(로그인 완료 응답 deviceState) */
 public enum DeviceState {
 	/** 이 사용자도 이 기기도 등록 정보 없음(최초) */
 	NONE,

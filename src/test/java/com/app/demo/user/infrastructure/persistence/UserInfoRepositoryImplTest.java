@@ -82,7 +82,6 @@ class UserInfoRepositoryImplTest {
 		infos.registerDevice(USER_ID, BIO_DEVICE, "secret-hash-1");
 		infos.enrollBiometric(USER_ID, BIO_DEVICE.getDeviceId(), "secret-hash-1", null, BIO_KEY, NOW);
 
-		infos.registerDevice(USER_ID, BIO_DEVICE, null);
 		infos.registerDevice(USER_ID, BIO_DEVICE, "secret-hash-2");
 		assertThat(infos.findOrCreate(USER_ID).hasBiometricKey()).isTrue();
 

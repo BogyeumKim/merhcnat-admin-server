@@ -6,7 +6,7 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-/** 다른 맥락(가맹점 조회 등)이 사용자의 데이터 범위 값을 읽는 입구. 토큰이 아니라 DB 에서 읽어 변경이 바로 반영된다. */
+/** 다른 맥락(가맹점 범위 조건)이 사용자의 데이터 범위 값을 읽는 입구. 토큰이 아니라 DB 에서 읽어 변경이 바로 반영된다. */
 @Service
 @RequiredArgsConstructor
 public class UserScopeService {

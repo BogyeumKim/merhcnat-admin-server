@@ -8,8 +8,8 @@ import java.util.Optional;
 import lombok.experimental.UtilityClass;
 
 /**
- * 푸시 토큰을 갱신할 수 있는 등록 기기인지 가른다. 등록 기기 일치(400 DEVICE_NOT_FOUND) → 기기 비밀키(400 DEVICE_NOT_VERIFIED) 순으로 처음 걸린 사유.
- * 기기 ID 는 비밀이 아니므로 ID 만으로는 다른 사람의 푸시 토큰을 덮어쓸 수 없게 한다.
+ * 등록 기기 확인(푸시 설정·생체 등록 전): 등록 기기 일치(400 DEVICE_NOT_FOUND) → 기기 비밀키(400 DEVICE_NOT_VERIFIED) 순.
+ * 기기 ID 는 비밀이 아니라 ID 만으로는 남의 기기로 인정하지 않는다.
  */
 @UtilityClass
 public class DevicePolicy {
@@ -32,7 +32,7 @@ public class DevicePolicy {
 		return Optional.empty();
 	}
 
-	/** Expo 푸시 토큰 형식인지 (임의 문자열 저장 방지). ex) {@code ExponentPushToken[xxx]} → empty, {@code abc} → {@code PUSH_TOKEN_INVALID} */
+	/** Expo 푸시 토큰 형식인지(임의 문자열 저장 방지). ex) {@code ExponentPushToken[xxx]} → empty, {@code abc} → {@code PUSH_TOKEN_INVALID} */
 	public Optional<ErrorCode> checkPushToken(String token) {
 		boolean expoPrefix = token.startsWith("ExponentPushToken[") || token.startsWith("ExpoPushToken[");
 		if (!expoPrefix || token.length() > MAX_PUSH_TOKEN_LENGTH) {

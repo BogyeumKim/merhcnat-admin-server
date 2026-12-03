@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.Setter;
 
-/** 회사 운영 user 테이블 매핑(운영 테이블이라 컬럼 추가 불가, 로컬에는 last_change_pw 가 있는 것으로 가정). user 는 MySQL 예약어라 백틱 사용. */
+/** 회사 운영 user 테이블 매핑(컬럼 추가 불가, last_change_pw 는 있다고 가정). user 는 MySQL 예약어라 백틱. */
 @Getter
 @Setter
 @TableName("`user`")

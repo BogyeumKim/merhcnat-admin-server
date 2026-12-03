@@ -13,12 +13,12 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
-/** {@link UserInfoRepository} 의 MyBatis-Plus 구현. 조건은 Lambda 래퍼(컬럼 오타를 컴파일 단계에서 잡는다)로 쓴다. */
+/** user_info 저장소(MyBatis-Plus). 조건은 Lambda 래퍼로 써서 컬럼 오타를 컴파일 단계에서 잡는다. */
 @Repository
 @RequiredArgsConstructor
 class UserInfoRepositoryImpl implements UserInfoRepository {
 
-	/** 로그인 유형이 MESSAGE(1, 기존 MMS SMS 2 포함)인 사용자만 (생체 키 등록 조건). 상수 SQL 이고 값 바인딩 없음 */
+	/** 생체 키 조건: 로그인 유형 MESSAGE(1, 기존 MMS SMS 2 포함). 상수 SQL(값 바인딩 없음) */
 	private static final String MESSAGE_LOGIN_TYPE =
 			"EXISTS (SELECT 1 FROM `user` u WHERE u.user_id = user_info.user_id AND u.login_type IN (1, 2))";
 
@@ -113,14 +113,14 @@ class UserInfoRepositoryImpl implements UserInfoRepository {
 		mapper.update(null, byUser(userId).set(UserInfoEntity::getLastLoginAt, at));
 	}
 
-	/** ①·② 두 UPDATE 가 함께 반영되거나 함께 취소되어야 한다(반쯤 바뀐 기기 정보 방지). */
+	/** ①·② 는 한 트랜잭션(반쯤 바뀐 기기 정보 방지). */
 	@Override
 	@Transactional
-	public void registerDevice(String userId, DeviceInfo d, @Nullable String deviceSecretHash) {
+	public void registerDevice(String userId, DeviceInfo d, String deviceSecretHash) {
 		UserInfoEntity current = mapper.selectById(userId);
 		boolean same = current != null && d.getDeviceId().equals(current.getDeviceId());
 		if (!same) {
-			// ① 이 기기를 쓰던 다른 사용자의 기기 정보·생체 키 비우기 (이전 계정으로 오발송·생체 로그인 방지)
+			// ① 이 기기를 쓰던 다른 사용자의 기기 정보·생체 키 비우기(이전 계정으로 푸시 오발송·생체 로그인 방지)
 			mapper.update(null, clearBio(Wrappers.lambdaUpdate(UserInfoEntity.class))
 					.eq(UserInfoEntity::getDeviceId, d.getDeviceId()).ne(UserInfoEntity::getUserId, userId)
 					.set(UserInfoEntity::getDeviceId, null).set(UserInfoEntity::getDevicePlatform, null)
@@ -129,22 +129,20 @@ class UserInfoRepositoryImpl implements UserInfoRepository {
 					.set(UserInfoEntity::getExpoPushToken, null).set(UserInfoEntity::getExpoPushTokenUpdatedAt, null)
 					.set(UserInfoEntity::getDeviceSecretHash, null));
 		}
-		// ② 이 사용자의 기기를 새 기기로 덮어쓰기
+		// ② 이 사용자의 기기·비밀키를 새 값으로. 다른 기기로 바뀌면 푸시 토큰·생체 키도 비운다(같은 기기는 유지)
 		LambdaUpdateWrapper<UserInfoEntity> w = byUser(userId)
 				.set(UserInfoEntity::getDeviceId, d.getDeviceId()).set(UserInfoEntity::getDevicePlatform, d.getPlatform())
 				.set(UserInfoEntity::getOsVersion, d.getOsVersion()).set(UserInfoEntity::getDeviceModel, d.getDeviceModel())
-				.set(UserInfoEntity::getAppVersion, d.getAppVersion());
+				.set(UserInfoEntity::getAppVersion, d.getAppVersion())
+				.set(UserInfoEntity::getDeviceSecretHash, deviceSecretHash);
 		if (!same) {
 			w.set(UserInfoEntity::getExpoPushToken, null).set(UserInfoEntity::getExpoPushTokenUpdatedAt, null);
-			clearBio(w); // 생체 키는 기기에 묶여 있으므로 다른 기기로 바뀌면 지운다(같은 기기는 비밀키를 다시 발급해도 유지)
-		}
-		if (deviceSecretHash != null || !same) {
-			w.set(UserInfoEntity::getDeviceSecretHash, deviceSecretHash); // 새 비밀키로 교체, 다른 기기로 바뀌었는데 새 키가 없으면 비움
+			clearBio(w);
 		}
 		mapper.update(null, w);
 	}
 
-	/** 다른 사용자 행의 같은 토큰 해제와 내 토큰 저장이 함께 반영되어야 한다. */
+	/** 다른 사용자 행의 같은 토큰 해제와 내 토큰 저장은 한 트랜잭션. */
 	@Override
 	@Transactional
 	public boolean updatePush(String userId, String deviceId, @Nullable String expoPushToken, LocalDateTime now) {
@@ -213,9 +211,9 @@ class UserInfoRepositoryImpl implements UserInfoRepository {
 		return Wrappers.lambdaUpdate(UserInfoEntity.class).eq(UserInfoEntity::getUserId, userId);
 	}
 
-	/** 엔티티 → 도메인 (인증 판단에 필요한 값만) */
+	/** 엔티티 → 도메인(인증 판단에 필요한 값만) */
 	private static UserInfo toDomain(UserInfoEntity e) {
-		int otpSendCount = zeroIfNull(e.getOtpSendCount());
+		int otpSendCount = e.getOtpSendCount() == null ? 0 : e.getOtpSendCount();
 		return UserInfo.with()
 				.userId(e.getUserId())
 				.deviceId(e.getDeviceId())
@@ -232,9 +230,5 @@ class UserInfoRepositoryImpl implements UserInfoRepository {
 				.lastOtpChannel(e.getLastOtpChannel())
 				.otpSendCount(otpSendCount)
 				.create();
-	}
-
-	private static int zeroIfNull(@Nullable Integer value) {
-		return value == null ? 0 : value;
 	}
 }
