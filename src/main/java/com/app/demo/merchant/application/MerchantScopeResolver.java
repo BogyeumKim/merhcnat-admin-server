@@ -10,8 +10,8 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
- * 로그인 사용자의 가맹점 범위를 만든다. 사용자 종류와 범위 ID 는 요청마다 user 테이블에서 읽는다(토큰에 싣지 않아 변경이 바로 반영).
- * 역할이 없거나(사용 중지·미정의) 그 역할의 범위 ID 가 비어 있으면 범위가 없고, 조회 결과는 항상 비어 있다(기존 MMS 의 AND 1=2).
+ * 로그인 사용자의 가맹점 범위(역할 + 범위 ID). 요청마다 user 맥락(UserScopeService)에서 읽는다(토큰에 싣지 않아 변경이 바로 반영).
+ * 역할이 없거나 범위 ID 가 비면 범위 없음 → 조회 결과는 항상 비어 있다(기존 MMS 의 AND 1=2).
  */
 @Component
 @RequiredArgsConstructor

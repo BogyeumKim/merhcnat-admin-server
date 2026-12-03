@@ -23,13 +23,13 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
-/** {@link MerchantRepository} 의 MyBatis-Plus 구현. 범위 조건은 {@link #inScope} 한 곳에서만 만든다. */
+/** 가맹점 저장소(MyBatis-Plus). 범위 조건은 {@link #applyScope} 한 곳에서만 만든다. */
 @Repository
 @RequiredArgsConstructor
 class MerchantRepositoryImpl implements MerchantRepository {
 
-	private static final String TOTAL = "total_count";
-	private static final String ACTIVE = "active_count";
+	private static final String TOTAL_COLUMN = "total_count";
+	private static final String ACTIVE_COLUMN = "active_count";
 
 	private final MerchantMapper mapper;
 
@@ -40,15 +40,14 @@ class MerchantRepositoryImpl implements MerchantRepository {
 	}
 
 	/**
-	 * 범위 안 가맹점을 한 번 훑어 기능×상태마다 조건부 합계(SUM(CASE WHEN …))로 센다.
-	 * 상태 조건은 서로 겹치지 않고 빠짐없이 나뉘므로 기능마다 네 값의 합이 전체 수와 같다. 하위 가맹점이 수천 개여도 행을 가져오지 않고
-	 * 숫자 몇 개만 돌려받으므로 가볍다(범위 컬럼 인덱스를 타면 범위 안 행만 읽는다).
+	 * 합계: 범위 안 가맹점을 한 번 훑어 기능×상태마다 SUM(CASE WHEN …)으로 센다(행은 가져오지 않음).
+	 * 상태 조건은 겹치지 않고 빠짐없이 나뉘어 기능마다 네 값의 합 = 전체 수.
 	 */
 	@Override
 	public MerchantSummary summarize(MerchantScope scope, FeatureRules rules) {
 		List<String> columns = new ArrayList<>();
-		columns.add("COUNT(*) AS " + TOTAL);
-		columns.add(sumWhen(MerchantFeatureSql.active()) + " AS " + ACTIVE);
+		columns.add("COUNT(*) AS " + TOTAL_COLUMN);
+		columns.add(sumWhen(MerchantFeatureSql.ACTIVE) + " AS " + ACTIVE_COLUMN);
 		for (MerchantFeature feature : MerchantFeature.values()) {
 			for (FeatureState state : FeatureState.values()) {
 				columns.add(sumWhen(MerchantFeatureSql.condition(feature, state, rules)) + " AS " + alias(feature, state));
@@ -67,7 +66,7 @@ class MerchantRepositoryImpl implements MerchantRepository {
 					number(row, alias(feature, FeatureState.SUSPENDED)),
 					number(row, alias(feature, FeatureState.NOT_APPLICABLE))));
 		}
-		return new MerchantSummary(number(row, TOTAL), number(row, ACTIVE), features);
+		return new MerchantSummary(number(row, TOTAL_COLUMN), number(row, ACTIVE_COLUMN), features);
 	}
 
 	@Override
@@ -95,7 +94,7 @@ class MerchantRepositoryImpl implements MerchantRepository {
 		}
 		MerchantStatus status = search.status();
 		if (status != null) {
-			query.apply(status == MerchantStatus.ACTIVE ? MerchantFeatureSql.active() : MerchantFeatureSql.suspended());
+			query.apply(status == MerchantStatus.ACTIVE ? MerchantFeatureSql.ACTIVE : MerchantFeatureSql.SUSPENDED);
 		}
 		MerchantFeature feature = search.feature();
 		FeatureState state = search.featureState();

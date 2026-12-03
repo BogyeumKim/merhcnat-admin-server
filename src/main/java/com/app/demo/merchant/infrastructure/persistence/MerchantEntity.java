@@ -6,7 +6,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Getter;
 import lombok.Setter;
 
-/** merchant 테이블 매핑 (MyBatis/Lombok 엔티티라 NullAway 검사에서 제외된 패키지) */
+/** merchant 테이블 매핑(엔티티 패키지는 NullAway 검사 제외) */
 @Getter
 @Setter
 @TableName("merchant")

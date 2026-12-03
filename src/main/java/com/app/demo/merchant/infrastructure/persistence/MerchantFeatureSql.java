@@ -9,15 +9,17 @@ import java.util.stream.Collectors;
 import lombok.experimental.UtilityClass;
 
 /**
- * {@link com.app.demo.merchant.domain.policy.MerchantFeaturePolicy} 를 SQL 조건으로 옮긴 것(집계·목록 필터용).
- * 판단 순서(유형 → 정지 → 플래그)와 NULL 처리(정지·미사용으로 봄)를 정책과 똑같이 맞추고, 테스트로 결과가 같은지 확인한다.
- * 조각에는 상수와 결제 유형 코드(정수)만 들어가고 사용자 입력은 들어가지 않는다.
+ * 기능 상태 정책({@link com.app.demo.merchant.domain.policy.MerchantFeaturePolicy})을 옮긴 SQL 조건(집계·목록 필터용).
+ * 판단 순서(유형 → 정지 → 플래그)와 NULL 처리를 정책과 같게 둔다(MerchantRepositoryImplTest 가 전 조합 비교).
+ * 조각에는 상수와 결제 유형 코드만 들어간다(사용자 입력 없음).
  */
 @UtilityClass
 class MerchantFeatureSql {
 
-	private static final String ACTIVE = "use_flg = 0";
-	private static final String SUSPENDED = "(use_flg IS NULL OR use_flg <> 0)";
+	/** 이용 중(use_flg = 0) */
+	static final String ACTIVE = "use_flg = 0";
+	/** 정지(use_flg ≠ 0·NULL) */
+	static final String SUSPENDED = "(use_flg IS NULL OR use_flg <> 0)";
 
 	/** 이 기능·상태에 해당하는 가맹점 조건 */
 	String condition(MerchantFeature feature, FeatureState state, FeatureRules rules) {
@@ -47,15 +49,5 @@ class MerchantFeatureSql {
 			case KEYIN_REQUEST -> "(COALESCE(keyin_flg, -1) = 0)";
 			case CASH_RECEIPT, CANCEL_REQUEST -> "(1 = 1)";
 		};
-	}
-
-	/** 이용 중 조건(use_flg = 0) */
-	String active() {
-		return ACTIVE;
-	}
-
-	/** 정지 조건(use_flg ≠ 0·NULL) */
-	String suspended() {
-		return SUSPENDED;
 	}
 }

@@ -2,7 +2,7 @@ package com.app.demo.merchant.domain;
 
 import java.util.Optional;
 
-/** 가맹점 저장소 포트. 모든 조회는 범위 조건을 붙인다(범위 밖 가맹점은 없는 것과 같다). */
+/** 가맹점 저장소. 모든 조회에 범위 조건을 붙인다(범위 밖 가맹점은 없는 것과 같다). */
 public interface MerchantRepository {
 
 	/** 범위 안의 가맹점 하나. 범위 밖이거나 없으면 empty(둘을 구분하지 않는다) */

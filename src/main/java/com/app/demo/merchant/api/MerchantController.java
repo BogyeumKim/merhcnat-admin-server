@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 가맹점 기능 상태 API (Bearer Access-Token 필요). 조회는 모두 로그인 사용자의 범위 안에서만 한다 */
+/** 가맹점 기능 상태 API(Bearer). 조회는 모두 로그인 사용자의 범위 안에서만 한다 */
 @RestController
 @RequiredArgsConstructor
 @Slf4j

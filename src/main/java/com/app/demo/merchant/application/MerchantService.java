@@ -23,8 +23,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /**
- * 가맹점 조회와 기능 상태. 모든 조회는 로그인 사용자의 범위 안에서만 하고, 기능 상태는 {@link MerchantFeaturePolicy} 가 판단한다.
- * 범위 밖 가맹점은 없는 가맹점과 똑같이 다룬다(존재 여부를 드러내지 않는다).
+ * 가맹점 조회·기능 상태. 조회는 로그인 사용자의 범위 안에서만, 기능 상태 판단은 {@link MerchantFeaturePolicy}.
+ * 범위 밖 가맹점은 없는 가맹점과 같다(존재를 드러내지 않음).
  */
 @Service
 @RequiredArgsConstructor
@@ -40,7 +40,7 @@ public class MerchantService {
 				.filter(s -> s.role() == UserRole.MID) // 범위 ID 가 곧 merchant_id 인 계정만
 				.orElseThrow(MerchantService::notFound);
 		Merchant merchant = merchants.findInScope(scope, scope.scopeId()).orElseThrow(MerchantService::notFound);
-		return view(merchant);
+		return view(merchant, featureProps.toRules());
 	}
 
 	/** 그룹·대리점 계정: 범위 안 가맹점 합계. 범위가 없으면 모두 0 */
@@ -59,8 +59,8 @@ public class MerchantService {
 	}
 
 	/**
-	 * 요청 제출(SMS·카카오·키인 등) 직전 검증: 이 사용자 범위 안의 가맹점이고 그 기능이 지금 available 인가.
-	 * 범위 밖·없는 가맹점은 400 MERCHANT_NOT_FOUND(구분하지 않음), 그 밖의 상태는 400 MERCHANT_FEATURE_UNAVAILABLE.
+	 * 요청 제출(SMS·카카오·키인 등) 직전 재검증: 범위 안 가맹점이고 그 기능이 available 인가.
+	 * 범위 밖·없음 → 400 MERCHANT_NOT_FOUND, 그 밖의 상태 → 400 MERCHANT_FEATURE_UNAVAILABLE.
 	 */
 	public Merchant requireFeatureAvailable(String userId, String merchantId, MerchantFeature feature) {
 		MerchantScope scope = scopes.scopeOf(userId).orElseThrow(MerchantService::notFound);
@@ -69,10 +69,6 @@ public class MerchantService {
 			throw new BusinessException(MerchantErrorCode.MERCHANT_FEATURE_UNAVAILABLE);
 		}
 		return merchant;
-	}
-
-	private MerchantView view(Merchant merchant) {
-		return view(merchant, featureProps.toRules());
 	}
 
 	private static MerchantView view(Merchant merchant, FeatureRules rules) {
