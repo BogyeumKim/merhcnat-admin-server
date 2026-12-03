@@ -3,7 +3,7 @@ package com.app.demo.auth.domain;
 import java.time.Duration;
 import java.util.Optional;
 
-/** 생체 서명 챌린지 저장소 포트 (구현: Redis). 한 번 꺼내면 지워진다. */
+/** 생체 서명 챌린지 저장소(구현 Redis). 한 번 꺼내면 지워진다. */
 public interface BiometricChallengeStore {
 
 	void save(BiometricChallenge challenge, Duration ttl);

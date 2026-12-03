@@ -3,7 +3,7 @@ package com.app.demo.auth.domain;
 import java.time.Duration;
 import java.util.Optional;
 
-/** 무결성 검증용 일회용 nonce 저장소 포트 (구현: Redis). 값은 발급받은 기기 ID 의 SHA-256 해시다. */
+/** 기기 무결성 일회용 nonce 저장소(구현 Redis). 값은 발급받은 기기 ID 의 SHA-256 해시. */
 public interface IntegrityNonceStore {
 
 	void save(String nonce, String deviceIdHash, Duration ttl);

@@ -40,7 +40,7 @@ public class DeviceRequest {
 	@Size(max = 100)
 	private final @Nullable String appVersion;
 
-	/** 이전 로그인 완료 때 받은 기기 비밀키. 등록 기기에서 OTP 를 생략하려면 필요하다 */
+	/** 이전 로그인 완료 때 받은 기기 비밀키. 등록 기기 판단(생체 2단계 제공)에 쓴다 */
 	@Size(max = 128)
 	private final @Nullable String deviceSecret;
 

@@ -1,10 +1,10 @@
 package com.app.demo.auth.domain;
 
-/** 아이디 마스킹: 6자 이상은 앞 3자 + 별표 + 뒤 2자, 짧은 아이디는 앞 1자 + 별표 + (4자 이상이면) 뒤 1자. 원문은 내려주지 않는다. */
-public final class IdMasking {
+import lombok.experimental.UtilityClass;
 
-	private IdMasking() {
-	}
+/** 아이디 마스킹: 6자 이상은 앞 3자 + 별표 + 뒤 2자, 짧은 아이디는 앞 1자 + 별표 + (4자 이상이면) 뒤 1자. 원문은 내려주지 않는다. */
+@UtilityClass
+public class IdMasking {
 
 	public static String mask(String userId) {
 		int n = userId.length();

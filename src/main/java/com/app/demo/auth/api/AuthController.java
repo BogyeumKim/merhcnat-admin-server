@@ -28,7 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 로그인(2단계 인증) API. 각 단계가 성공하면 HTTP 200 이고 step 으로 다음 단계를 구분한다. 실패는 4xx/5xx + {@code ErrorResponse} 다.
  * <ul>
  *   <li>SUCCESS                  : 로그인 완료. accessToken 을 이후 요청의 Bearer 토큰으로 쓴다</li>
- *   <li>MFA_REQUIRED             : id/pw 통과, OTP 필요. challengeToken 으로 otp/send·otp/verify 진행</li>
+ *   <li>MFA_REQUIRED             : id/pw 통과, 2단계 인증 필요. challengeToken 으로 OTP(otp/send·otp/verify) 또는 생체(biometric/verify)</li>
  *   <li>PASSWORD_CHANGE_REQUIRED : 임시비밀번호 또는 만료된 비밀번호(reason). challengeToken 으로 {@code /password/temp} 호출</li>
  * </ul>
  */
@@ -64,7 +64,7 @@ public class AuthController {
 		return OtpSentResponse.from(result);
 	}
 
-	/** OTP 검증. 통과하면 로그인 완료(이 시점에 기기가 등록/교체된다). 임시·만료 비밀번호면 PASSWORD_CHANGE_REQUIRED */
+	/** OTP 검증. 통과하면 로그인 완료(기기 등록·교체), 임시·만료 비밀번호면 PASSWORD_CHANGE_REQUIRED */
 	@PostMapping(value = "/api/auth/otp/verify", consumes = MediaType.APPLICATION_JSON_VALUE)
 	public AuthStepResponse verifyOtp(@Valid @RequestBody OtpVerifyRequest request) {
 		log.info("OTP verify received");

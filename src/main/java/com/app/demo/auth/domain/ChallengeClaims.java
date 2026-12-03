@@ -7,7 +7,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 
-/** 챌린지 토큰(OTP 단계 mfa · 비밀번호 변경 단계 pwc)에서 복원한 "진행 중인 로그인" 정보. */
+/** 챌린지 토큰(mfa·pwc)에서 꺼낸 진행 중인 로그인 정보 */
 @Getter
 @Builder(builderMethodName = "with", buildMethodName = "create")
 @AllArgsConstructor(access = AccessLevel.PRIVATE)

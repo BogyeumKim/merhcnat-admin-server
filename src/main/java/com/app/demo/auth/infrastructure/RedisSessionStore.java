@@ -19,23 +19,20 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Redis 세션 저장소. 키 두 종류를 함께 관리한다.
+ * 로그인 세션 저장소(Redis). 키 두 개를 Lua 한 번(원자적)으로 함께 바꿔 세션과 목록이 어긋나지 않는다.
  * <ul>
- *   <li><code>{auth:session}:&lt;userId&gt;</code> (String): Session JSON. TTL = 무활동 만료(토큰 만료를 넘지 않음)</li>
- *   <li><code>{auth:session}:active</code> (Sorted Set): 로그인 중인 사용자 목록. member = userId, score = 무활동 만료 시각(epoch millis).
- *       관리자 화면이 Redis 전체 키를 훑지(KEYS/SCAN) 않고 최근 활동순·페이지 단위로 꺼내기 위한 인덱스다.</li>
+ *   <li><code>{auth:session}:&lt;userId&gt;</code>: Session JSON, TTL = 무활동 만료(토큰 만료를 넘지 않음)</li>
+ *   <li><code>{auth:session}:active</code>: 로그인 중 목록(ZSET, score = 무활동 만료 epoch ms). 관리자 화면이 KEYS/SCAN 없이 쓰는 인덱스.
+ *       만료된 원소는 목록을 읽을 때 정리한다</li>
  * </ul>
- * 저장·확인·삭제는 각각 Lua 스크립트 한 번(왕복 1회, Redis 안에서 원자적)이라 세션과 목록이 어긋나지 않는다.
- * 세션 키는 무활동이면 Redis 가 스스로 지우지만 목록 원소는 남으므로, 목록을 읽을 때 만료 시각이 지난 원소를 먼저 정리한다.
- * 두 키는 해시 태그 {auth:session} 을 공유해 Redis Cluster 에서도 같은 슬롯이다. 대신 모든 세션이 한 슬롯(노드)에 모이는데,
- * 세션은 사용자당 작은 문자열 1개라 동시접속 수만 명 규모까지 한 노드로 충분하다.
- * Redis 에 접근할 수 없으면 Spring 의 DataAccessException 이 그대로 올라가고 호출자가 인증을 거부한다.
+ * 해시 태그 {auth:session} 로 두 키를 같은 Cluster 슬롯에 둔다(세션은 작은 문자열이라 수만 명까지 한 노드로 충분).
+ * Redis 장애는 DataAccessException 그대로 올리고 호출자가 인증을 거부한다.
  */
 @Component
 @RequiredArgsConstructor
 class RedisSessionStore implements SessionStore {
 
-	/** Redis Cluster 해시 태그. 중괄호 안({auth:session})만으로 슬롯을 정하므로 세션 키와 목록 키가 항상 같은 슬롯에 놓인다(Lua·MGET 다중 키 조건) */
+	/** Cluster 해시 태그: 세션 키와 목록 키를 같은 슬롯에(Lua·MGET 다중 키 조건). 이름을 바꿔도 태그는 유지 */
 	private static final String HASH_TAG = "{auth:session}";
 	private static final String KEY_PREFIX = HASH_TAG + ":";
 	private static final String INDEX_KEY = HASH_TAG + ":active";
@@ -171,7 +168,7 @@ class RedisSessionStore implements SessionStore {
 				.create();
 	}
 
-	/** 목록 점수(epoch millis). 현재 시각의 millis 는 2^53 보다 작아 double 로 정확히 표현된다 */
+	/** 목록 점수(epoch ms). 2^53 미만이라 double 로 정확하다 */
 	private double nowScore() {
 		return (double) clock.millis();
 	}

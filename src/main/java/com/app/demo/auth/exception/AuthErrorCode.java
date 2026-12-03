@@ -5,7 +5,7 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 
-/** 로그인·OTP·비밀번호 오류. status 는 앱의 공통 행동(400 화면 오류 / 401 인증·세션)만 나누고, 구체적인 화면은 code 로 분기한다. */
+/** 인증 맥락 오류(로그인·2단계·생체·본인 확인·비밀번호). status 는 앱 공통 행동(400 화면 오류 / 401 로그인 흐름)만 나누고 화면은 code 로 분기한다. */
 @Getter
 @RequiredArgsConstructor
 public enum AuthErrorCode implements ErrorCode {

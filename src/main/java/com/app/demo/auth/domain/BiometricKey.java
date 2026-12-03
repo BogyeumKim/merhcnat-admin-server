@@ -16,9 +16,8 @@ import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 
 /**
- * 생체 로그인 공개키 값 객체. 기기 보안 영역(iOS Secure Enclave / Android Keystore)에서 생체 확인 후에만 쓸 수 있게 만든 EC P-256 키의 공개키다.
- * {@link #parse} 가 형식(X.509 SPKI, base64url)과 곡선(P-256)을 검증하므로(fail-fast) 만들어진 BiometricKey 는 항상 유효하다.
- * 서명(JWS ES256) 확인은 {@link BiometricSignatureVerifier} 가 이 키의 {@link #publicKey()} 로 한다.
+ * 생체 로그인 공개키(기기 보안 영역의 EC P-256 키). {@link #parse} 가 형식(SPKI base64url)·곡선을 검증하므로 항상 유효하다.
+ * 서명 확인은 {@link BiometricSignatureVerifier} 가 한다.
  */
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class BiometricKey {
@@ -61,10 +60,7 @@ public class BiometricKey {
 		}
 	}
 
-	/**
-	 * 키 ID(SPKI DER SHA-256 소문자 hex 64자)의 앞 8글자. 로그인 응답(biometricKeyId·biometric.keyId)과 감사 로그(key)가 같은 규칙을 쓴다.
-	 * 앱은 자기 공개키로 같은 값을 계산해 서버에 등록된 키와 비교한다.
-	 */
+	/** 키 ID 앞 8글자: 로그인 응답(biometricKeyId·biometric.keyId)·감사 로그(key) 공통. 앱이 자기 키와 비교한다 */
 	public static String shortId(String keyId) {
 		return keyId.substring(0, Math.min(SHORT_ID_LENGTH, keyId.length()));
 	}

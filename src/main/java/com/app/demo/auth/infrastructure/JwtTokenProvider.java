@@ -40,26 +40,24 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.stereotype.Component;
 
 /**
- * JWT(HMAC-SHA) 기반 {@link TokenProvider} 구현. Spring Security 의 Nimbus 발급기·검증기를 쓴다. 세 종류를 발급하며 서로 대체할 수 없다.
+ * 토큰 발급·검증(Spring Security Nimbus, HMAC). 세 종류는 서로 대체되지 않는다.
  * <ul>
- *   <li>access: 로그인 완료 후 Authorization: Bearer 로 쓰는 토큰 (access 키, aud=access)</li>
- *   <li>mfa   : id/pw 통과 후 OTP 단계에서만 쓰는 챌린지 토큰 (challenge 키, aud=mfa)</li>
- *   <li>pwc   : 비밀번호 변경 단계에서만 쓰는 챌린지 토큰 (challenge 키, aud=pwc)</li>
+ *   <li>access: 로그인 완료 후 Bearer (access 키, aud=access). 기기는 해시(dvh)만 싣는다</li>
+ *   <li>mfa: 2단계 인증 단계 전용 (challenge 키, aud=mfa)</li>
+ *   <li>pwc: 비밀번호 변경 단계 전용 (challenge 키, aud=pwc). 챌린지 토큰은 기기 정보를 원문으로 싣지만 최대 15분만 쓴다</li>
  * </ul>
- * 검증 시 서명 키·알고리즘·aud·typ·만료가 모두 기대값이어야 한다. 서명 키는 kid 헤더로 고르되(키 교체 대비), 토큰 종류마다 허용한 키 묶음
- * 안에서만 찾는다: access 는 access 키만, 챌린지는 챌린지 키만. 그래야 한쪽 키가 유출돼도 다른 종류의 토큰을 위조할 수 없다.
- * 키를 교체할 때는 새 kid(예: access-v2)로 서명하고, 기존 토큰이 만료될 때까지 이전 kid 도 묶음에 남겨 둔다.
- * <p>
- * 알고리즘은 키 길이로 정한다(64바이트 이상 HS512, 48바이트 이상 HS384, 그 외 HS256 — 이전 jjwt 구현과 같은 규칙이라 이미 발급된 토큰도
- * 그대로 검증된다). 검증은 그 키의 알고리즘 하나만 받는다(none·다른 알고리즘 거부).
- * Access-Token 에는 기기 ID 원문 대신 SHA-256 해시(dvh)만 싣는다. 챌린지 토큰은 기기 등록에 필요한 기기 정보를
- * 원문으로 싣지만 수명이 짧고(최대 15분) 로그인 완료 전에만 쓰인다.
+ * 검증 규칙:
+ * <ul>
+ *   <li>키: kid 헤더로 고르되 종류별 허용 묶음 안에서만(한쪽 키가 새도 다른 종류를 위조 못 함). 교체 시 이전 kid 를 만료까지 남긴다</li>
+ *   <li>알고리즘: 키 길이로 정한 하나만(64바이트↑ HS512, 48↑ HS384, 그 외 HS256 — 이전 jjwt 와 같아 기존 토큰 호환)</li>
+ *   <li>aud·typ·만료(서버 Clock, 오차 0)가 모두 기대값</li>
+ * </ul>
  */
 @Component
 class JwtTokenProvider implements TokenProvider {
 
 	private static final String TYP = "typ";
-	/** 2단계 인증 완료 시각(OIDC 표준 클레임, epoch 초) */
+	/** 2단계 인증 완료 시각(OIDC 표준, epoch 초) */
 	private static final String AUTH_TIME = "auth_time";
 	private static final String ACCESS = "access";
 	private static final String MFA = "mfa";
@@ -109,7 +107,7 @@ class JwtTokenProvider implements TokenProvider {
 			claims.claim("userType", userType);
 		}
 		if (authTime != null) {
-			claims.claim(AUTH_TIME, authTime.getEpochSecond()); // OIDC 표준 클레임(epoch 초)
+			claims.claim(AUTH_TIME, authTime.getEpochSecond());
 		}
 		String value = sign(accessEncoder, accessKey, claims.build());
 		return AccessToken.with()
@@ -162,7 +160,7 @@ class JwtTokenProvider implements TokenProvider {
 				.claim("plt", d.getPlatform())
 				.issuedAt(now)
 				.expiresAt(now.plusSeconds(ttlSeconds));
-		// 기기 정보는 토큰에 실어 두어 서버에 별도 저장하지 않는다 (null 값은 제외)
+		// 기기 정보는 토큰에 실어 서버에 따로 저장하지 않는다(null 은 생략)
 		putIfPresent(claims, "osv", d.getOsVersion());
 		putIfPresent(claims, "mdl", d.getDeviceModel());
 		putIfPresent(claims, "app", d.getAppVersion());
@@ -200,7 +198,7 @@ class JwtTokenProvider implements TokenProvider {
 		});
 	}
 
-	/** 서명·만료·aud·typ 검증. 어느 하나라도 실패하면 empty (라이브러리 예외를 도메인 표현으로 바꾸는 경계) */
+	/** 서명·만료·aud·typ 검증. 하나라도 틀리면 empty(라이브러리 예외 → 도메인 표현 경계) */
 	private static Optional<Jwt> decode(NimbusJwtDecoder decoder, String token) {
 		try {
 			return Optional.of(decoder.decode(token));
@@ -224,7 +222,7 @@ class JwtTokenProvider implements TokenProvider {
 	}
 
 	/**
-	 * 허용 묶음 안에서 kid 로 키를 고르고(kid 없음·묶음에 없음·알고리즘 불일치 → 실패), 만료(서버 Clock 기준, 오차 0)·aud·typ 을 검증하는 검증기.
+	 * 종류별 검증기: 허용 묶음에서 kid 로 키 선택(없음·불일치 → 실패) + 만료(서버 Clock, 오차 0)·aud·typ.
 	 * Nimbus 기본 클레임 검사(시스템 시계·60초 오차)는 끄고 Spring 검증기로 한 곳에서 한다.
 	 */
 	private NimbusJwtDecoder decoder(Map<String, SigningKey> allowedKeys, String type) {
@@ -257,7 +255,7 @@ class JwtTokenProvider implements TokenProvider {
 		return jwt.getClaims().get(name) instanceof Number n ? n.intValue() : null;
 	}
 
-	/** epoch 초 숫자 클레임을 Instant 로. 없거나 숫자가 아니면 null(auth_time 이 없던 배포 전 토큰) */
+	/** epoch 초 클레임 → Instant. 없거나 숫자가 아니면 null */
 	private static @Nullable Instant instantClaim(Jwt jwt, String name) {
 		return jwt.getClaims().get(name) instanceof Number n ? Instant.ofEpochSecond(n.longValue()) : null;
 	}
@@ -271,7 +269,6 @@ class JwtTokenProvider implements TokenProvider {
 	/** kid + HMAC 키 + 키 길이로 정한 알고리즘 */
 	private record SigningKey(String kid, SecretKey secret, MacAlgorithm macAlgorithm) {
 
-		/** 64바이트 이상 HS512, 48바이트 이상 HS384, 그 외 HS256 (이전 jjwt 의 키 길이 규칙과 같다) */
 		static SigningKey of(String kid, String secret) {
 			byte[] bytes = secret.getBytes(StandardCharsets.UTF_8);
 			MacAlgorithm alg = bytes.length >= 64 ? MacAlgorithm.HS512 : bytes.length >= 48 ? MacAlgorithm.HS384 : MacAlgorithm.HS256;

@@ -13,11 +13,11 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Redis 본인 확인(step-up) 저장소. 키는 모두 로그인 세션 jti 에 묶이고 서로 다른 키를 한 명령으로 다루지 않는다(Cluster 슬롯 무관).
+ * 본인 확인(step-up) 저장소(Redis). 키는 모두 세션 jti 에 묶이고 한 명령에 한 키만 다룬다(Cluster 슬롯 무관).
  * <ul>
  *   <li>{@code auth:stepup:{jti}} = 진행 중인 본인 확인 JSON (SET EX)</li>
  *   <li>{@code auth:stepup:sends:{jti}} = 이 세션의 발송 횟수 (INCR, 토큰 만료 시각까지)</li>
- *   <li>{@code auth:stepup:ok:{jti}:{purpose}} = 성공 표시 (SET EX, 소진은 GETDEL 한 번. 용도마다 키가 달라 다른 용도의 표시를 지우지 않는다)</li>
+ *   <li>{@code auth:stepup:ok:{jti}:{purpose}} = 성공 표시 (SET EX, GETDEL 로 한 번 소진, 용도마다 키가 다름)</li>
  * </ul>
  */
 @Component

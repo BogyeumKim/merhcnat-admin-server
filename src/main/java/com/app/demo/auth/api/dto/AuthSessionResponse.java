@@ -11,7 +11,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * 로그인 완료(200, step=SUCCESS). 본문 최상위에 그대로 내려간다. deviceState: NONE | MATCH | CHANGED.
- * 만료된 비밀번호는 로그인 완료 전에 변경을 강제하므로 passwordChangeRequired 는 호환용이며 보통 false 다.
+ * passwordChangeRequired 는 호환용(만료 비밀번호는 완료 전에 변경을 강제하므로 보통 false).
  */
 @JsonPropertyOrder({"step", "userId", "accessToken", "loginType", "userType", "deviceState", "passwordChangeRequired", "passwordChangeSkippable", "passwordChangedAt", "deviceSecret", "biometricEnrolled", "biometricKeyId"})
 @Getter
@@ -27,7 +27,7 @@ public final class AuthSessionResponse implements AuthStepResponse {
 
 	private final String userId;
 
-	/** Access-Token(JWT). 이후 요청의 {@code Authorization: Bearer <accessToken>} 으로 쓴다(헤더가 아니라 본문으로 내려준다). 앱은 SecureStore 에 보관한다 */
+	/** Access-Token(JWT, 본문으로 내려줌). 이후 요청의 {@code Authorization: Bearer} 값. 앱은 SecureStore 에 보관 */
 	private final String accessToken;
 
 	private final @Nullable Integer loginType;
@@ -43,8 +43,8 @@ public final class AuthSessionResponse implements AuthStepResponse {
 	private final @Nullable LocalDateTime passwordChangedAt;
 
 	/**
-	 * OTP·비밀번호 변경을 거쳐 기기를 등록했을 때만 한 번 내려가는 기기 비밀키. 앱은 SecureStore 에 보관하고
-	 * 다음 로그인의 device.deviceSecret 으로 보낸다. 그 외에는 응답에서 제외
+	 * 기기 비밀키. 로그인 완료(OTP·생체·비밀번호 변경)마다 새로 발급하므로 앱은 매번 SecureStore 에 저장하고
+	 * 다음 로그인의 device.deviceSecret 으로 보낸다. 발급하지 않은 응답에서는 제외
 	 */
 	private final @Nullable String deviceSecret;
 

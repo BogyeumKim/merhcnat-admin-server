@@ -1,5 +1,7 @@
 package com.app.demo.auth.domain;
 
+import lombok.experimental.UtilityClass;
+
 /**
  * 연락처 마스킹. 원문은 응답·로그 어디에도 내보내지 않는다.
  * <ul>
@@ -7,12 +9,10 @@ package com.app.demo.auth.domain;
  *   <li>이메일: 로컬파트 앞 2자 + "****" + "@도메인" (로컬파트 2자 이하면 앞 1자). 형식이 아니면 "****"</li>
  * </ul>
  */
-public final class ContactMasking {
+@UtilityClass
+public class ContactMasking {
 
 	private static final String MASK = "****";
-
-	private ContactMasking() {
-	}
 
 	/** 수단에 맞게 마스킹한다. */
 	public static String mask(OtpChannel channel, String contact) {

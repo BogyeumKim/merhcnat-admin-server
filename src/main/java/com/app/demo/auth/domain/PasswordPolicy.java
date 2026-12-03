@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
+import lombok.experimental.UtilityClass;
 
 /**
  * 비밀번호 규칙. 재사용 금지는 이력이 필요해 {@code User#passwordReused} 에서 검사한다.
@@ -14,7 +15,8 @@ import java.util.regex.Pattern;
  *   <li>CONTAINS_USER_ID: 아이디 문자열 포함 불가(대소문자 무시)</li>
  * </ul>
  */
-public final class PasswordPolicy {
+@UtilityClass
+public class PasswordPolicy {
 
 	public static final String LENGTH = "LENGTH";
 	public static final String CHARSET = "CHARSET";
@@ -29,9 +31,6 @@ public final class PasswordPolicy {
 	private static final Pattern SPECIAL = Pattern.compile("[!-/:-@\\[-`{-~]");
 	/** 허용 문자만으로 이뤄졌는지 */
 	private static final Pattern ALLOWED_ONLY = Pattern.compile("^[A-Za-z0-9!-/:-@\\[-`{-~]+$");
-
-	private PasswordPolicy() {
-	}
 
 	/** 위반 코드 목록 (LENGTH → CHARSET → CONTAINS_USER_ID 순). 비어 있으면 통과 */
 	public static List<String> violations(String userId, String password) {
