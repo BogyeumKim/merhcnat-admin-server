@@ -44,4 +44,13 @@ class Rfc6238TotpVerifierTest {
 
 		assertThat(verifier.verify(SECRET, code)).isEmpty();
 	}
+
+	@ParameterizedTest
+	@CsvSource(value = {"''", "'===='", "'  '"})
+	@DisplayName("디코드하면 빈 시크릿('='·공백뿐)은 예외 없이 불일치다")
+	void emptySecretIsMismatch(String secret) {
+		Rfc6238TotpVerifier verifier = new Rfc6238TotpVerifier(Clock.fixed(Instant.ofEpochSecond(59), ZoneOffset.UTC));
+
+		assertThat(verifier.verify(secret, "287082")).isEmpty();
+	}
 }

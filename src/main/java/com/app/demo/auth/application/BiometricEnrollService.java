@@ -7,7 +7,6 @@ import com.app.demo.auth.domain.BiometricSignatureVerifier;
 import com.app.demo.auth.domain.StepUpPurpose;
 import com.app.demo.auth.exception.AuthErrorCode;
 import com.app.demo.global.exception.BusinessException;
-import com.app.demo.global.exception.CommonErrorCode;
 import com.app.demo.global.exception.ErrorCode;
 import com.app.demo.global.security.AuthAuditContext;
 import com.app.demo.global.security.AuthUser;
@@ -17,7 +16,6 @@ import com.app.demo.user.domain.User;
 import com.app.demo.user.domain.UserInfo;
 import com.app.demo.user.domain.UserInfoRepository;
 import com.app.demo.user.domain.UserInfoRepository.BiometricKeyRecord;
-import com.app.demo.user.domain.UserRepository;
 import com.app.demo.user.domain.policy.DevicePolicy;
 import com.app.demo.user.exception.UserErrorCode;
 import java.time.Clock;
@@ -37,7 +35,6 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class BiometricEnrollService {
 
-	private final UserRepository users;
 	private final UserInfoRepository infos;
 	private final BiometricChallengeService challenges;
 	private final BiometricSignatureVerifier signatures;
@@ -53,7 +50,7 @@ public class BiometricEnrollService {
 	 */
 	public BiometricChallengeResult issueEnrollChallenge(AuthUser auth) {
 		String deviceIdHash = tokenDeviceIdHash(auth);
-		usableUser(auth);
+		accountLock.requireUsable(auth.getUserId()); // 잠금·정지 계정은 남은 토큰으로도 막는다(로그인과 같은 400 코드)
 		stepUps.requireRecentAuth(auth, StepUpPurpose.BIO_ENROLL);
 		String enrolledKeyId = infos.find(auth.getUserId()).map(UserInfo::getBioKeyId).orElse(null);
 		return challenges.issue(BiometricPurpose.ENROLL, deviceIdHash, auth.getUserId(), auth.getJti(), enrolledKeyId);
@@ -82,7 +79,7 @@ public class BiometricEnrollService {
 		}
 
 		// ── [3단계] 계정: 이용 가능(잠금·정지 아님) + 로그인 유형 MESSAGE 만(TOTP 는 매번 OTP 라 생체 로그인 대상이 아님) ──
-		User user = usableUser(auth);
+		User user = accountLock.requireUsable(auth.getUserId());
 		if (user.loginType().filter(type -> type == LoginType.MESSAGE).isEmpty()) {
 			throw new BusinessException(AuthErrorCode.UNSUPPORTED_LOGIN_TYPE);
 		}
@@ -108,14 +105,6 @@ public class BiometricEnrollService {
 	/** 생체 키 해제(이미 없어도 성공) */
 	public void delete(AuthUser auth) {
 		infos.clearBiometric(auth.getUserId());
-	}
-
-	/** 이용 가능한 계정. 잠금 400 ACCOUNT_LOCKED·정지 400 ACCOUNT_SUSPENDED 등은 남은 토큰으로도 막는다(로그인과 같은 규칙) */
-	private User usableUser(AuthUser auth) {
-		User user = users.findById(auth.getUserId()).orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHORIZED));
-		accountLock.checkLocked(user);
-		accountLock.checkUsable(user);
-		return user;
 	}
 
 	/** 토큰에 실린 기기 ID 해시. 기기 없이 발급된 토큰이면 400 DEVICE_REQUIRED */

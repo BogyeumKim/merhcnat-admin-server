@@ -13,13 +13,11 @@ import com.app.demo.auth.domain.policy.OtpChannelPolicy;
 import com.app.demo.auth.exception.AuthErrorCode;
 import com.app.demo.global.api.ErrorData;
 import com.app.demo.global.exception.BusinessException;
-import com.app.demo.global.exception.CommonErrorCode;
 import com.app.demo.global.exception.ErrorCode;
 import com.app.demo.global.security.AuthAuditContext;
 import com.app.demo.global.security.AuthUser;
 import com.app.demo.user.domain.LoginType;
 import com.app.demo.user.domain.User;
-import com.app.demo.user.domain.UserRepository;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -51,7 +49,6 @@ public class StepUpService {
 	private static final String RECENT_AUTH = "RECENT_AUTH";
 	private static final String STEP_UP = "STEP_UP";
 
-	private final UserRepository users;
 	private final StepUpStore store;
 	private final OtpSender sender;
 	private final OtpHasher hasher;
@@ -156,9 +153,7 @@ public class StepUpService {
 	 * TOTP 등은 400 UNSUPPORTED_LOGIN_TYPE(생체 로그인 대상이 아니다)
 	 */
 	private User messageUser(AuthUser auth) {
-		User user = users.findById(auth.getUserId()).orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHORIZED));
-		accountLock.checkLocked(user);
-		accountLock.checkUsable(user);
+		User user = accountLock.requireUsable(auth.getUserId());
 		if (user.loginType().filter(type -> type == LoginType.MESSAGE).isEmpty()) {
 			throw new BusinessException(AuthErrorCode.UNSUPPORTED_LOGIN_TYPE);
 		}

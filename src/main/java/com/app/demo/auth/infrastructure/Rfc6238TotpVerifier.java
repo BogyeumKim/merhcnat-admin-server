@@ -34,7 +34,7 @@ class Rfc6238TotpVerifier implements TotpVerifier {
 			return OptionalLong.empty();
 		}
 		byte[] key = decodeBase32(base32Secret);
-		if (key == null) {
+		if (key == null || key.length == 0) { // 빈 키는 HMAC 키로 못 써 500 이 나므로 불일치로 본다
 			return OptionalLong.empty();
 		}
 		long current = clock.millis() / 1000 / STEP_SECONDS;
@@ -60,7 +60,7 @@ class Rfc6238TotpVerifier implements TotpVerifier {
 		}
 	}
 
-	/** Base32(RFC 4648) 시크릿 → 바이트. 허용되지 않는 문자가 있으면 null */
+	/** Base32(RFC 4648) 시크릿 → 바이트. 허용되지 않는 문자가 있으면 null, '='·공백뿐이면 빈 배열 */
 	private static byte @Nullable [] decodeBase32(String s) {
 		String clean = s.toUpperCase(Locale.ROOT).replace("=", "").replace(" ", "");
 		int buffer = 0;

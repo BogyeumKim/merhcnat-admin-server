@@ -204,5 +204,7 @@ class UserInfoRepositoryImplTest {
 		assertThat(cleared.getExpoPushTokenUpdatedAt()).isEqualTo(NOW.plusMinutes(1));
 
 		assertThat(infos.clearPush(USER_ID, "zz-push-device", NOW.plusMinutes(2))).isTrue();
+		// 같은 값으로 다시 써도 true: 조건에 맞은 행 수 기준(URL 에 useAffectedRows=true 를 넣으면 깨진다)
+		assertThat(infos.clearPush(USER_ID, "zz-push-device", NOW.plusMinutes(2))).isTrue();
 	}
 }

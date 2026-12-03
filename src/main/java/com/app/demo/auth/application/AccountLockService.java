@@ -6,6 +6,7 @@ import com.app.demo.auth.domain.policy.AccountPolicy;
 import com.app.demo.auth.exception.AuthErrorCode;
 import com.app.demo.global.api.ErrorData;
 import com.app.demo.global.exception.BusinessException;
+import com.app.demo.global.exception.CommonErrorCode;
 import com.app.demo.global.exception.ErrorCode;
 import com.app.demo.user.domain.PasswordHash;
 import com.app.demo.user.domain.User;
@@ -113,6 +114,17 @@ public class AccountLockService {
 		if (!users.resetFailCount(userId, maxFailCount())) {
 			throw alreadyLocked(userId);
 		}
+	}
+
+	/**
+	 * 로그인 상태의 계정 작업(본인 확인·생체 등록·비밀번호 변경) 전 확인: 사용자 → 잠금 → 이용 가능.
+	 * 토큰의 사용자가 없으면 401 UNAUTHORIZED.
+	 */
+	public User requireUsable(String userId) {
+		User user = users.findById(userId).orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHORIZED));
+		checkLocked(user);
+		checkUsable(user);
+		return user;
 	}
 
 	/** 이미 잠긴 계정이면 400 ACCOUNT_LOCKED (챌린지 단계 진입 시 확인. 비밀번호를 이미 확인한 뒤라 잠금 사실을 알려도 된다) */

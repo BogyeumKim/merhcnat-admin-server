@@ -12,8 +12,10 @@ import static org.mockito.Mockito.verify;
 import com.app.demo.auth.config.AuthProperties;
 import com.app.demo.auth.exception.AuthErrorCode;
 import com.app.demo.global.exception.BusinessException;
+import com.app.demo.global.exception.CommonErrorCode;
 import com.app.demo.global.exception.ErrorCode;
 import com.app.demo.user.domain.PasswordHash;
+import com.app.demo.user.domain.UseType;
 import com.app.demo.user.domain.User;
 import com.app.demo.user.domain.UserInfo;
 import com.app.demo.user.domain.UserInfoRepository;
@@ -97,6 +99,18 @@ class AccountLockServiceTest {
 
 		given(users.resetFailCount("unit_user", 5)).willReturn(false); // 다른 요청이 한도에 도달시킴
 		assertError(() -> service.clearFailCount("unit_user"), AuthErrorCode.ACCOUNT_LOCKED);
+	}
+
+	@Test
+	@DisplayName("로그인 상태 계정 작업 전 확인: 없는 사용자는 401 UNAUTHORIZED, 잠긴 계정은 정지 여부보다 먼저 400 ACCOUNT_LOCKED")
+	void requireUsableChecksUserThenLock() {
+		given(users.findById("gone")).willReturn(Optional.empty());
+		assertError(() -> service.requireUsable("gone"), CommonErrorCode.UNAUTHORIZED);
+
+		User locked = User.with().userId(USER_ID).password(PasswordHash.of(PASSWORD)).oldPasswords(List.of())
+				.passwordFailCount(5).useType(UseType.SUSPENDED).create();
+		given(users.findById(USER_ID)).willReturn(Optional.of(locked));
+		assertError(() -> service.requireUsable(USER_ID), AuthErrorCode.ACCOUNT_LOCKED);
 	}
 
 	private static void assertError(org.assertj.core.api.ThrowableAssert.ThrowingCallable call, ErrorCode expected) {

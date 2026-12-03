@@ -26,7 +26,6 @@ import com.app.demo.user.domain.User;
 import com.app.demo.user.domain.UserInfo;
 import com.app.demo.user.domain.UserInfoRepository;
 import com.app.demo.user.domain.UserInfoRepository.BiometricKeyRecord;
-import com.app.demo.user.domain.UserRepository;
 import com.app.demo.user.exception.UserErrorCode;
 import java.security.KeyPair;
 import java.time.Clock;
@@ -49,13 +48,12 @@ class BiometricEnrollServiceTest {
 	private static final String DEVICE_SECRET = "device-secret";
 
 	private final Clock clock = Clock.fixed(Instant.parse("2026-12-02T00:00:00Z"), ZoneId.of("Asia/Seoul"));
-	private final UserRepository users = mock(UserRepository.class);
 	private final UserInfoRepository infos = mock(UserInfoRepository.class);
 	private final BiometricChallengeService challenges =
 			new BiometricChallengeService(new InMemoryBiometricChallengeStore(), BiometricTestKeys.PROPS, clock);
 	private final StepUpService stepUps = mock(StepUpService.class);
 	private final AccountLockService accountLock = mock(AccountLockService.class);
-	private final BiometricEnrollService service = new BiometricEnrollService(users, infos, challenges,
+	private final BiometricEnrollService service = new BiometricEnrollService(infos, challenges,
 			new NimbusBiometricSignatureVerifier(BiometricTestKeys.PROPS, clock), stepUps, accountLock, clock);
 
 	private final AuthUser auth = authUser("jti-1");
@@ -65,7 +63,7 @@ class BiometricEnrollServiceTest {
 	void setUp() {
 		given(infos.find(USER_ID)).willReturn(Optional.of(
 				UserInfo.with().userId(USER_ID).deviceId(DEVICE_ID).deviceSecretHash(Sha256.hex(DEVICE_SECRET)).create()));
-		given(users.findById(USER_ID)).willReturn(Optional.of(user(1)));
+		given(accountLock.requireUsable(USER_ID)).willReturn(user(1));
 		given(infos.enrollBiometric(any(), any(), any(), any(), any(), any())).willReturn(true);
 	}
 
@@ -73,7 +71,7 @@ class BiometricEnrollServiceTest {
 	@DisplayName("잠기거나 정지된 계정은 남은 토큰으로 등록 챌린지·등록을 할 수 없다(로그인과 같은 400 ACCOUNT_SUSPENDED 등)")
 	void rejectsUnusableAccount() {
 		BiometricChallengeResult issued = service.issueEnrollChallenge(auth);
-		willThrow(new BusinessException(AuthErrorCode.ACCOUNT_SUSPENDED)).given(accountLock).checkUsable(any());
+		willThrow(new BusinessException(AuthErrorCode.ACCOUNT_SUSPENDED)).given(accountLock).requireUsable(any());
 
 		assertError(() -> service.issueEnrollChallenge(auth), AuthErrorCode.ACCOUNT_SUSPENDED);
 		assertError(() -> service.enroll(auth, command(issued, BiometricTestKeys.jws(pair, issued.getClaims(), clock.instant()))),
@@ -126,7 +124,7 @@ class BiometricEnrollServiceTest {
 	@Test
 	@DisplayName("TOTP 사용자는 400 UNSUPPORTED_LOGIN_TYPE")
 	void totpRejected() {
-		given(users.findById(USER_ID)).willReturn(Optional.of(user(0)));
+		given(accountLock.requireUsable(USER_ID)).willReturn(user(0));
 		BiometricChallengeResult challenge = service.issueEnrollChallenge(auth);
 
 		assertError(() -> service.enroll(auth, command(challenge, BiometricTestKeys.jws(pair, challenge.getClaims(), clock.instant()))),

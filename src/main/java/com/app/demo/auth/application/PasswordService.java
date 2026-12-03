@@ -53,10 +53,7 @@ public class PasswordService {
 	public AccessToken change(AuthUser auth, String currentPassword, String newPassword) {
 		// ── [1단계] 본인: 기기 바인딩 → 사용자 → 잠금·이용 가능 → 현재 비밀번호(오류 합산) ──
 		String deviceIdHash = requireDeviceBinding(auth);
-		User user = users.findById(auth.getUserId())
-				.orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHORIZED));
-		accountLock.checkLocked(user);
-		accountLock.checkUsable(user); // 정지·삭제된 사용자는 남은 토큰으로 비밀번호를 바꿀 수 없다
+		User user = accountLock.requireUsable(auth.getUserId()); // 정지·삭제된 사용자는 남은 토큰으로 비밀번호를 바꿀 수 없다
 		accountLock.verifySecret(user.getUserId(), () -> user.passwordMatches(currentPassword),
 				remaining -> new BusinessException(AuthErrorCode.CURRENT_PASSWORD_INVALID, ErrorData.remaining(remaining)));
 

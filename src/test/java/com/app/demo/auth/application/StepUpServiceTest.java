@@ -28,7 +28,6 @@ import com.app.demo.global.api.ErrorData;
 import com.app.demo.global.exception.BusinessException;
 import com.app.demo.global.exception.ErrorCode;
 import com.app.demo.global.security.AuthUser;
-import com.app.demo.user.domain.UserRepository;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
@@ -48,13 +47,12 @@ class StepUpServiceTest {
 	private static final String JTI = "session-jti";
 	private static final String CODE_HASH = "hash-of-000000";
 
-	private final UserRepository users = mock(UserRepository.class);
 	private final OtpSender sender = mock(OtpSender.class);
 	private final OtpHasher hasher = mock(OtpHasher.class);
 	private final AccountLockService accountLock = mock(AccountLockService.class);
 	private final InMemoryStepUpStore store = new InMemoryStepUpStore();
 	private final OtpProperties otpProps = new OtpProperties(6, 300, 900, 180, 60, 5, "test-hash-secret", "000000");
-	private final StepUpService service = new StepUpService(users, store, sender, hasher, new OtpCodeGenerator(otpProps),
+	private final StepUpService service = new StepUpService(store, sender, hasher, new OtpCodeGenerator(otpProps),
 			accountLock, otpProps, BiometricTestKeys.PROPS, CLOCK);
 
 	private final Instant now = CLOCK.instant();
@@ -62,7 +60,7 @@ class StepUpServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		given(users.findById(USER_ID)).willReturn(Optional.of(OtpServiceFixture.user(1, false)));
+		given(accountLock.requireUsable(USER_ID)).willReturn(OtpServiceFixture.user(1, false));
 		given(hasher.hash(USER_ID, "000000")).willReturn(CODE_HASH);
 		given(hasher.matches(eq(USER_ID), anyString(), eq(CODE_HASH))).willAnswer(call -> "000000".equals(call.getArgument(1)));
 		// 실제 잠금 서비스처럼: 일치하면 통과, 아니면 남은 횟수 4 로 호출자의 예외
@@ -175,7 +173,7 @@ class StepUpServiceTest {
 		assertError(() -> service.send(oldLogin, send(OtpChannel.EMAIL)), AuthErrorCode.OTP_CHANNEL_INVALID);
 		assertError(() -> service.send(oldLogin, StepUpSendCommand.with().create()), AuthErrorCode.OTP_CHANNEL_INVALID);
 
-		given(users.findById(USER_ID)).willReturn(Optional.of(OtpServiceFixture.user(0, false)));
+		given(accountLock.requireUsable(USER_ID)).willReturn(OtpServiceFixture.user(0, false));
 		assertError(() -> service.start(oldLogin), AuthErrorCode.UNSUPPORTED_LOGIN_TYPE);
 	}
 
@@ -184,7 +182,7 @@ class StepUpServiceTest {
 	void rejectsUnusableAccount() {
 		service.start(oldLogin);
 		service.send(oldLogin, send(OtpChannel.SMS));
-		willThrow(new BusinessException(AuthErrorCode.ACCOUNT_SUSPENDED)).given(accountLock).checkUsable(any());
+		willThrow(new BusinessException(AuthErrorCode.ACCOUNT_SUSPENDED)).given(accountLock).requireUsable(any());
 
 		assertError(() -> service.start(oldLogin), AuthErrorCode.ACCOUNT_SUSPENDED);
 		assertError(() -> service.send(oldLogin, send(OtpChannel.SMS)), AuthErrorCode.ACCOUNT_SUSPENDED);
