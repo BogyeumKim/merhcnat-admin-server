@@ -46,6 +46,7 @@ class LoginServiceTest {
 	private static final String DEVICE_SECRET = "device-secret";
 	private static final String MFA_JTI = "mfa-jti";
 	private static final String BIO_PUBLIC_KEY = "registered-bio-key";
+	private static final String BIO_KEY_ID = "4f1a2b3c" + "0".repeat(56);
 
 	private final Clock clock = Clock.fixed(Instant.parse("2026-11-29T00:00:00Z"), ZoneId.of("Asia/Seoul"));
 	private final LocalDateTime now = LocalDateTime.now(clock);
@@ -143,6 +144,7 @@ class LoginServiceTest {
 			assertThat(biometric).isNotNull();
 			assertThat(biometric.getClaims().purpose()).isEqualTo("LOGIN");
 			assertThat(biometric.getClaims().dih()).isEqualTo(Sha256.hex(DEVICE_ID));
+			assertThat(biometric.getKeyId()).isEqualTo(BIO_KEY_ID.substring(0, 8)); // 앱이 서명 전에 자기 키와 비교
 			assertThat(biometricStore.consume(biometric.getChallengeId())).hasValueSatisfying(stored -> {
 				assertThat(stored.userId()).isEqualTo(USER_ID);
 				assertThat(stored.sessionJti()).isEqualTo(MFA_JTI);
@@ -191,7 +193,7 @@ class LoginServiceTest {
 	}
 
 	private static UserInfo enrolledInfo() {
-		return registeredInfo().bioPublicKey(BIO_PUBLIC_KEY).create();
+		return registeredInfo().bioPublicKey(BIO_PUBLIC_KEY).bioKeyId(BIO_KEY_ID).create();
 	}
 
 	private static User.UserBuilder baseUser(int loginType) {

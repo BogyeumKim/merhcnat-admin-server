@@ -2,6 +2,7 @@ package com.app.demo.auth.application;
 
 import com.app.demo.auth.config.AuthProperties;
 import com.app.demo.auth.domain.AccessToken;
+import com.app.demo.auth.domain.BiometricKey;
 import com.app.demo.auth.domain.TokenProvider;
 import com.app.demo.global.security.Sha256;
 import com.app.demo.user.domain.DeviceInfo;
@@ -15,6 +16,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Base64;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.core.retry.RetryPolicy;
@@ -88,7 +90,9 @@ class LoginCompletion {
 	/** 로그인 완료 응답용 세션 정보. 만료된 비밀번호는 완료 전에 변경을 강제하므로 passwordChangeRequired 는 보통 false 다. */
 	private SessionResult session(User user, @Nullable Integer loginType, DeviceState state, String deviceSecret) {
 		boolean required = user.isPasswordExpired(LocalDateTime.now(clock), authProps.passwordExpireDays());
-		boolean biometricEnrolled = infos.find(user.getUserId()).map(UserInfo::hasBiometricKey).orElse(false); // 기기 등록 반영 뒤에 읽는다
+		Optional<UserInfo> info = infos.find(user.getUserId()); // 기기 등록 반영 뒤에 읽는다(다른 기기로 바뀌었으면 생체 키는 이미 비워짐)
+		boolean biometricEnrolled = info.map(UserInfo::hasBiometricKey).orElse(false);
+		String biometricKeyId = info.map(UserInfo::getBioKeyId).map(BiometricKey::shortId).orElse(null);
 		return SessionResult.with()
 				.userId(user.getUserId())
 				.loginType(loginType)
@@ -98,6 +102,7 @@ class LoginCompletion {
 				.passwordChangedAt(user.getLastChangePw())
 				.deviceSecret(deviceSecret)
 				.biometricEnrolled(biometricEnrolled)
+				.biometricKeyId(biometricKeyId)
 				.create();
 	}
 

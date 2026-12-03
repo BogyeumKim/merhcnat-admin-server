@@ -86,7 +86,7 @@ public class BiometricEnrollService {
 
 		// ── [4단계] 키: P-256 공개키 + 그 키로 챌린지 클레임을 JWS(ES256) 서명했는지(키 보유 증명) ──
 		BiometricKey key = BiometricKey.parse(cmd.getPublicKey());
-		AuthAuditContext.biometricKey(key.keyId(), cmd.getPlatform());
+		AuthAuditContext.biometricKey(BiometricKey.shortId(key.keyId()), cmd.getPlatform());
 		if (!signatures.verifies(key, cmd.getJws(), challenges.claimsOf(challenge))) {
 			throw new BusinessException(AuthErrorCode.BIOMETRIC_KEY_INVALID);
 		}

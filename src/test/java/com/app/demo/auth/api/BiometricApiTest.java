@@ -102,14 +102,17 @@ class BiometricApiTest {
 	@Test
 	@DisplayName("등록 → 로그인 MFA_REQUIRED + biometric → biometric/verify 200 SUCCESS(실패 횟수 0, 기기 비밀키 회전, login 과 같은 att) → 같은 challengeToken 의 OTP 는 401 CHALLENGE_EXPIRED")
 	void enrollThenBiometricSecondFactor(CapturedOutput output) throws Exception {
-		enroll();
+		String keyId = enroll();
 
 		String login = login(DEVICE_SECRET);
+		assertThat(keyId).hasSize(64).matches("[0-9a-f]{64}");
+		assertThat((String) JsonPath.read(login, "$.biometric.keyId")).isEqualTo(keyId.substring(0, 8));
 		String verified = mvc.perform(post("/api/auth/biometric/verify").contentType(MediaType.APPLICATION_JSON).content(signedVerify(login)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.step").value("SUCCESS"))
 				.andExpect(jsonPath("$.accessToken").isString())
 				.andExpect(jsonPath("$.biometricEnrolled").value(true))
+				.andExpect(jsonPath("$.biometricKeyId").value(keyId.substring(0, 8)))
 				.andReturn().getResponse().getContentAsString();
 		assertThat(userMapper.selectById(USER).getPasswordFailCount()).isZero();
 
@@ -204,19 +207,23 @@ class BiometricApiTest {
 		mvc.perform(post("/api/users/me/biometric/challenge")).andExpect(status().isUnauthorized());
 	}
 
-	/** 등록 챌린지 → 이 테스트 키로 등록 */
-	private void enroll() throws Exception {
+	/** 등록 챌린지 → 이 테스트 키로 등록. 등록 응답의 keyId(SPKI DER SHA-256 hex 64자)를 돌려준다 */
+	private String enroll() throws Exception {
 		String bearer = bearer();
 		String enrollChallenge = mvc.perform(post("/api/users/me/biometric/challenge").header("Authorization", bearer))
-				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.keyId").doesNotExist()) // 등록 챌린지에는 keyId 가 없다(null 생략)
+				.andReturn().getResponse().getContentAsString();
 		String enrollBody = """
 				{"challengeId":"%s","publicKey":"%s","jws":"%s","deviceSecret":"%s","platform":"android"}"""
 				.formatted(JsonPath.read(enrollChallenge, "$.challengeId"), BiometricTestKeys.publicKey(pair),
 						BiometricTestKeys.jws(pair, rootClaims(enrollChallenge), clock.instant()), DEVICE_SECRET);
-		mvc.perform(post("/api/users/me/biometric").header("Authorization", bearer)
+		String enrolled = mvc.perform(post("/api/users/me/biometric").header("Authorization", bearer)
 						.contentType(MediaType.APPLICATION_JSON).content(enrollBody))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.enrolled").value(true));
+				.andExpect(jsonPath("$.enrolled").value(true))
+				.andReturn().getResponse().getContentAsString();
+		return JsonPath.read(enrolled, "$.keyId");
 	}
 
 	/** id/pw 로그인(200 MFA_REQUIRED) 응답 본문 */

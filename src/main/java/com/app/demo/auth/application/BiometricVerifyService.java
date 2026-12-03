@@ -72,7 +72,7 @@ public class BiometricVerifyService {
 
 		// ── [4단계] 서명: 저장된 공개키 + 서버가 다시 만든 클레임(예약 → 비교 → 성공 시 환불) ──
 		BiometricKey key = BiometricKey.parse(publicKey);
-		AuthAuditContext.biometricKey(key.keyId(), null);
+		AuthAuditContext.biometricKey(BiometricKey.shortId(key.keyId()), null);
 		BiometricSigningClaims expected = biometricChallenges.claimsOf(challenge);
 		accountLock.verifySecret(user.getUserId(), () -> signatureMatches(key, cmd.getJws(), expected), _ -> invalid(Failure.SIGNATURE_INVALID));
 

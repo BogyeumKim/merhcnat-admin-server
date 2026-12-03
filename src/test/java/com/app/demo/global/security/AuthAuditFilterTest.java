@@ -6,6 +6,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.app.demo.auth.domain.BiometricKey;
 import jakarta.servlet.FilterChain;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -113,7 +114,7 @@ class AuthAuditFilterTest {
 		String keyId = "9c0d71ab" + "e".repeat(56);
 
 		filter.doFilter(request, new MockHttpServletResponse(), chain(() -> {
-			AuthAuditContext.biometricKey(keyId, "ANDROID");
+			AuthAuditContext.biometricKey(BiometricKey.shortId(keyId), "ANDROID");
 			AuthAuditContext.reason("SIGNATURE_INVALID");
 		}));
 		filter.doFilter(otpVerifyRequest(), new MockHttpServletResponse(), chain(() -> { }));

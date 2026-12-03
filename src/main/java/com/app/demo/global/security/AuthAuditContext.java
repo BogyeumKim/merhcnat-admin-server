@@ -29,7 +29,6 @@ public class AuthAuditContext {
 
 	private static final int DEVICE_HASH_PREFIX = 8;
 	private static final int ATTEMPT_HASH_PREFIX = 12;
-	private static final int KEY_ID_PREFIX = 8;
 
 	/** 요청 주체: 마스킹한 아이디와 기기 ID 해시 앞 8자 */
 	public void subject(String maskedUserId, @Nullable String deviceIdHash) {
@@ -57,9 +56,9 @@ public class AuthAuditContext {
 		put(REASON, reason);
 	}
 
-	/** 생체 키 ID(공개키 SHA-256 hex) 앞 8자와 플랫폼(IOS / ANDROID, 모르면 생략). 공개키·서명 값은 남기지 않는다 */
-	public void biometricKey(String keyId, @Nullable String platform) {
-		put(KEY, keyId.substring(0, Math.min(KEY_ID_PREFIX, keyId.length())));
+	/** 생체 키 ID 앞부분(BiometricKey.shortId, 8자)과 플랫폼(IOS / ANDROID, 모르면 생략). 공개키·서명 값은 남기지 않는다 */
+	public void biometricKey(String shortKeyId, @Nullable String platform) {
+		put(KEY, shortKeyId);
 		if (platform != null) {
 			put(PLATFORM, platform);
 		}

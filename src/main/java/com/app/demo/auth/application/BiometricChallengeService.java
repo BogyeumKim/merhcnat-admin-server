@@ -3,6 +3,7 @@ package com.app.demo.auth.application;
 import com.app.demo.auth.config.BiometricProperties;
 import com.app.demo.auth.domain.BiometricChallenge;
 import com.app.demo.auth.domain.BiometricChallengeStore;
+import com.app.demo.auth.domain.BiometricKey;
 import com.app.demo.auth.domain.BiometricSigningClaims;
 import com.app.demo.auth.domain.BiometricPurpose;
 import java.security.SecureRandom;
@@ -29,7 +30,8 @@ class BiometricChallengeService {
 	/**
 	 * 새 챌린지를 저장하고 앱에 내려줄 값(ID·서명할 클레임·유효시간)을 돌려준다.
 	 *
-	 * @param enrolledKeyId ENROLL 이면 지금 등록된 생체 키 ID(없으면 null), LOGIN 은 null
+	 * @param enrolledKeyId 지금 등록된 생체 키 ID(없으면 null). ENROLL 은 챌린지에 담아 등록 저장 조건으로 쓰고,
+	 *                      LOGIN 은 앞 8자를 응답 keyId 로 내려 앱이 자기 키와 비교하게 한다
 	 */
 	BiometricChallengeResult issue(BiometricPurpose purpose, String deviceIdHash, String userId, String sessionJti,
 			@Nullable String enrolledKeyId) {
@@ -37,10 +39,12 @@ class BiometricChallengeService {
 		BiometricChallenge challenge = new BiometricChallenge(newChallengeId(), purpose, deviceIdHash, userId, sessionJti,
 				clock.instant().getEpochSecond(), enrolledKeyId);
 		store.save(challenge, Duration.ofSeconds(ttlSeconds));
+		String keyId = purpose == BiometricPurpose.LOGIN && enrolledKeyId != null ? BiometricKey.shortId(enrolledKeyId) : null;
 		return BiometricChallengeResult.with()
 				.challengeId(challenge.challengeId())
 				.claims(claimsOf(challenge))
 				.expiresInSeconds(ttlSeconds)
+				.keyId(keyId)
 				.create();
 	}
 

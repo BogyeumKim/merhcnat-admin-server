@@ -29,6 +29,9 @@ public class BiometricKey {
 
 	private static final int P256_FIELD_BITS = 256;
 
+	/** 앱 응답·감사 로그에 쓰는 키 ID 앞부분 길이(hex 8글자 = 4바이트) */
+	private static final int SHORT_ID_LENGTH = 8;
+
 	/** P-256 공개키 */
 	private final ECPublicKey publicKey;
 
@@ -56,6 +59,14 @@ public class BiometricKey {
 		} catch (GeneralSecurityException e) {
 			throw new IllegalStateException("SHA-256 을 사용할 수 없습니다", e);
 		}
+	}
+
+	/**
+	 * 키 ID(SPKI DER SHA-256 소문자 hex 64자)의 앞 8글자. 로그인 응답(biometricKeyId·biometric.keyId)과 감사 로그(key)가 같은 규칙을 쓴다.
+	 * 앱은 자기 공개키로 같은 값을 계산해 서버에 등록된 키와 비교한다.
+	 */
+	public static String shortId(String keyId) {
+		return keyId.substring(0, Math.min(SHORT_ID_LENGTH, keyId.length()));
 	}
 
 	/** 저장용 SPKI base64url(패딩 없음) */

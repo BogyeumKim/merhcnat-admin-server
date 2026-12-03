@@ -12,6 +12,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import com.app.demo.auth.api.dto.AuthSessionResponse;
 import com.app.demo.auth.config.AuthProperties;
 import com.app.demo.auth.domain.AccessToken;
 import com.app.demo.auth.domain.TokenProvider;
@@ -139,21 +140,27 @@ class LoginCompletionTest {
 	}
 
 	@Test
-	@DisplayName("완료 응답의 biometricEnrolled 는 기기 등록을 반영한 뒤의 생체 키 등록 여부다")
+	@DisplayName("완료 응답의 biometricEnrolled·biometricKeyId(키 ID 앞 8자)는 기기 등록을 반영한 뒤의 생체 키 등록 상태다")
 	void reportsBiometricEnrollment() {
-		given(infos.find(USER_ID)).willReturn(Optional.of(UserInfo.with().userId(USER_ID).bioPublicKey("pk").create()));
+		String keyId = "9c0d71ab" + "e".repeat(56);
+		given(infos.find(USER_ID)).willReturn(Optional.of(UserInfo.with().userId(USER_ID).bioPublicKey("pk").bioKeyId(keyId).create()));
 
 		LoginStep.Completed completed = completion.completeVerified(user, DEVICE);
 
 		assertThat(completed.session().isBiometricEnrolled()).isTrue();
+		assertThat(completed.session().getBiometricKeyId()).isEqualTo("9c0d71ab");
 		InOrder order = inOrder(infos);
 		order.verify(infos).registerDevice(USER_ID, DEVICE, Sha256.hex(completed.session().getDeviceSecret()));
 		order.verify(infos).find(USER_ID);
 	}
 
 	@Test
-	@DisplayName("생체 키가 없으면 biometricEnrolled=false")
+	@DisplayName("생체 키가 없으면 biometricEnrolled=false, biometricKeyId 는 null(응답에서 생략)")
 	void reportsNoBiometric() {
-		assertThat(completion.completeVerified(user, DEVICE).session().isBiometricEnrolled()).isFalse();
+		SessionResult session = completion.completeVerified(user, DEVICE).session();
+
+		assertThat(session.isBiometricEnrolled()).isFalse();
+		assertThat(session.getBiometricKeyId()).isNull();
+		assertThat(AuthSessionResponse.from(session, "access").getBiometricKeyId()).isNull();
 	}
 }

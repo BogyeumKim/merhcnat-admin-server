@@ -13,7 +13,7 @@ import org.jspecify.annotations.Nullable;
  * 로그인 완료(200, step=SUCCESS). 본문 최상위에 그대로 내려간다. deviceState: NONE | MATCH | CHANGED.
  * 만료된 비밀번호는 로그인 완료 전에 변경을 강제하므로 passwordChangeRequired 는 호환용이며 보통 false 다.
  */
-@JsonPropertyOrder({"step", "userId", "accessToken", "loginType", "userType", "deviceState", "passwordChangeRequired", "passwordChangeSkippable", "passwordChangedAt", "deviceSecret", "biometricEnrolled"})
+@JsonPropertyOrder({"step", "userId", "accessToken", "loginType", "userType", "deviceState", "passwordChangeRequired", "passwordChangeSkippable", "passwordChangedAt", "deviceSecret", "biometricEnrolled", "biometricKeyId"})
 @Getter
 @Builder(builderMethodName = "with", buildMethodName = "create")
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
@@ -51,6 +51,12 @@ public final class AuthSessionResponse implements AuthStepResponse {
 	/** 이 기기에 생체 로그인 키가 등록돼 있는지. false 인데 앱에 로컬 키가 있으면 앱은 로컬 키를 지운다 */
 	private final boolean biometricEnrolled;
 
+	/**
+	 * 등록된 생체 키 ID 앞 8자(SPKI DER SHA-256 소문자 hex 의 앞 8글자). 미등록이면 응답에서 제외.
+	 * 앱은 로컬 키로 계산한 값과 비교해 다르면(다른 키가 등록됨) 생체 로그인을 쓰지 않고 재등록을 안내한다
+	 */
+	private final @Nullable String biometricKeyId;
+
 	public static AuthSessionResponse from(SessionResult s, String accessToken) {
 		String deviceState = s.getDeviceState().name();
 		return AuthSessionResponse.with()
@@ -64,6 +70,7 @@ public final class AuthSessionResponse implements AuthStepResponse {
 				.passwordChangedAt(s.getPasswordChangedAt())
 				.deviceSecret(s.getDeviceSecret())
 				.biometricEnrolled(s.isBiometricEnrolled())
+				.biometricKeyId(s.getBiometricKeyId())
 				.create();
 	}
 }

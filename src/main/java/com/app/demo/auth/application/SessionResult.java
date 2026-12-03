@@ -29,6 +29,9 @@ public class SessionResult {
 	/** 이 기기에 생체 로그인 키가 등록돼 있는지(로그인 완료 시점). 앱은 로컬 키 보유 여부와 맞춘다 */
 	private final boolean biometricEnrolled;
 
+	/** 등록된 생체 키 ID 앞 8자(BiometricKey.shortId). 미등록이면 null */
+	private final @Nullable String biometricKeyId;
+
 	/** 이번 로그인으로 새로 발급한 기기 비밀키(원문). 앱이 SecureStore 에 보관한다. 새로 발급하지 않았으면 null */
 	private final @Nullable String deviceSecret;
 }
