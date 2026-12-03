@@ -12,10 +12,15 @@ import com.app.demo.user.domain.UserInfoRepository;
 import com.app.demo.user.domain.UserRepository;
 import java.security.SecureRandom;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Base64;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import org.springframework.core.retry.RetryPolicy;
+import org.springframework.core.retry.RetryTemplate;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -31,6 +36,17 @@ class LoginCompletion {
 
 	private static final SecureRandom RANDOM = new SecureRandom();
 	private static final int DEVICE_SECRET_BYTES = 32;
+
+	/**
+	 * 두 계정이 같은 기기 ID 로 동시에 로그인을 완료하면 user_info.device_id UNIQUE 에 걸리거나(DuplicateKeyException)
+	 * 행 잠금 경합(교착 등)이 날 수 있다. 상대 트랜잭션이 끝난 뒤 트랜잭션 전체를 한 번만 다시 실행하면
+	 * registerDevice ① 이 상대 행의 기기를 비우고 저장된다. 다시 실패하면 원래 예외 그대로(500) 올린다.
+	 */
+	private static final RetryTemplate DEVICE_CONFLICT_RETRY = new RetryTemplate(RetryPolicy.builder()
+			.includes(DuplicateKeyException.class, PessimisticLockingFailureException.class)
+			.maxRetries(1)
+			.delay(Duration.ofMillis(50))
+			.build());
 
 	private final UserRepository users;
 	private final UserInfoRepository infos;
@@ -59,14 +75,14 @@ class LoginCompletion {
 		return token.getValue();
 	}
 
-	/** 로그인 성공 기록(DB). 세 UPDATE 가 함께 반영되거나 함께 취소된다 */
+	/** 로그인 성공 기록(DB). 세 UPDATE 가 함께 반영되거나 함께 취소된다(기기 ID 경합이면 트랜잭션 밖에서 한 번 재시도) */
 	private void recordLogin(String userId, DeviceInfo device, String deviceSecretHash) {
 		LocalDateTime now = LocalDateTime.now(clock);
-		transactions.executeWithoutResult(_ -> {
+		DEVICE_CONFLICT_RETRY.invoke(() -> transactions.executeWithoutResult(_ -> {
 			users.resetFailCount(userId);
 			infos.markLogin(userId, now);
 			infos.registerDevice(userId, device, deviceSecretHash);
-		});
+		}));
 	}
 
 	/** 로그인 완료 응답용 세션 정보. 만료된 비밀번호는 완료 전에 변경을 강제하므로 passwordChangeRequired 는 보통 false 다. */

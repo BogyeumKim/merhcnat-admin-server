@@ -1,11 +1,16 @@
 package com.app.demo.auth.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 import com.app.demo.auth.config.AuthProperties;
 import com.app.demo.auth.domain.AccessToken;
@@ -27,6 +32,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -84,10 +90,37 @@ class LoginCompletionTest {
 		assertThat(completed.session().getDeviceState()).isEqualTo(DeviceState.MATCH);
 	}
 
+	@Test
+	@DisplayName("다른 계정과 같은 기기 ID 로 동시에 완료해 UNIQUE 에 걸리면 트랜잭션 전체를 한 번 다시 실행한다")
+	void retriesOnceOnDeviceIdConflict() {
+		willThrow(new DuplicateKeyException("uq_user_info_device")).willDoNothing()
+				.given(infos).registerDevice(eq(USER_ID), eq(DEVICE), any());
+
+		LoginStep.Completed completed = completion.completeVerified(user, DEVICE);
+
+		assertThat(completed.accessToken()).isEqualTo("access");
+		verify(users, times(2)).resetFailCount(USER_ID); // 롤백된 첫 트랜잭션까지 처음부터 다시
+		assertThat(txManager.rollbacks).isEqualTo(1);
+		assertThat(txManager.commits).isEqualTo(1);
+	}
+
+	@Test
+	@DisplayName("재시도도 실패하면 원래 예외를 그대로 올리고 토큰·세션은 만들지 않는다")
+	void rethrowsWhenConflictPersists() {
+		willThrow(new DuplicateKeyException("uq_user_info_device"))
+				.given(infos).registerDevice(eq(USER_ID), eq(DEVICE), any());
+
+		assertThatThrownBy(() -> completion.completeVerified(user, DEVICE)).isInstanceOf(DuplicateKeyException.class);
+		verify(infos, times(2)).registerDevice(eq(USER_ID), eq(DEVICE), any());
+		verify(sessions, never()).start(any(), any(), any());
+		assertThat(txManager.commits).isZero();
+	}
+
 	/** 커밋 횟수만 세는 테스트용 트랜잭션 매니저 */
 	private static final class CountingTransactionManager implements PlatformTransactionManager {
 
 		private int commits;
+		private int rollbacks;
 
 		@Override
 		public TransactionStatus getTransaction(TransactionDefinition definition) {
@@ -101,6 +134,7 @@ class LoginCompletionTest {
 
 		@Override
 		public void rollback(TransactionStatus status) {
+			rollbacks++;
 		}
 	}
 

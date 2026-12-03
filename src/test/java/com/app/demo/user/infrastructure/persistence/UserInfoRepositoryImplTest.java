@@ -1,6 +1,7 @@
 package com.app.demo.user.infrastructure.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.app.demo.user.domain.DeviceInfo;
 import com.app.demo.user.domain.UserInfo;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.test.context.ActiveProfiles;
 
 /** 로컬 DB 에 임시 사용자를 만들어 OTP·챌린지 컬럼 갱신을 확인한다(끝나면 삭제, user_info 는 cascade). */
@@ -86,6 +88,17 @@ class UserInfoRepositoryImplTest {
 
 		infos.registerDevice(USER_ID, DeviceInfo.of("zz-bio-device-2", "IOS", null, null, null), "secret-hash-3");
 		assertThat(infos.findOrCreate(USER_ID).hasBiometricKey()).isFalse();
+	}
+
+	@Test
+	@DisplayName("device_id 는 UNIQUE: ① 정리 없이 같은 기기 ID 를 두 행에 쓰면 DuplicateKeyException(로그인 완료의 재시도 대상)")
+	void deviceIdIsUnique() {
+		insertUser(OTHER_USER_ID, 1);
+		infos.registerDevice(USER_ID, BIO_DEVICE, "secret-hash-1");
+
+		UserInfoEntity other = infoMapper.selectById(OTHER_USER_ID);
+		other.setDeviceId(BIO_DEVICE.getDeviceId());
+		assertThatThrownBy(() -> infoMapper.updateById(other)).isInstanceOf(DuplicateKeyException.class);
 	}
 
 	@Test
