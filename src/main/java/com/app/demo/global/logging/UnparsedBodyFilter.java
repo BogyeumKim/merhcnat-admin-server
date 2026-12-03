@@ -9,10 +9,8 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Logbook 본문 필터: 필드 단위로 가릴 수 없는 본문은 통째로 남기지 않는다.
- * logbook.obfuscate.json-body-fields 는 올바른 JSON 에만 적용되므로, JSON 이 아닌 본문(text·form 등)이나
- * 문법이 깨진 JSON 은 비밀번호가 원문으로 남을 수 있다. 이 API 는 JSON 만 받으므로 그런 본문은 표식으로 바꿔 기록한다.
- * (Logbook 은 등록된 BodyFilter 빈을 모두 함께 적용한다)
+ * Logbook 본문 필터: JSON 이 아니거나 깨진 본문은 필드 마스킹(json-body-fields)이 안 되므로 통째로 표식으로 바꾼다
+ * (비밀번호 원문이 남지 않게).
  */
 @Component
 @RequiredArgsConstructor

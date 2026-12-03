@@ -7,7 +7,7 @@ import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-/** [더미] 거래/정산 데이터가 아직 없어 고정 샘플 값을 돌려준다. 입금 예정일만 내일로 계산. */
+/** shortcut: 거래·정산 데이터가 아직 없어 고정 샘플 값(입금 예정일만 내일). 실제 집계 API 가 생기면 교체한다 */
 @Component
 @RequiredArgsConstructor
 class DummyHomeSummaryProvider implements HomeSummaryProvider {

@@ -18,14 +18,9 @@ import org.springframework.security.web.firewall.RequestRejectedHandler;
 import org.springframework.stereotype.Component;
 
 /**
- * 필터 단계(컨트롤러 도달 전)의 인증/인가 실패를 오류 응답(ErrorResponse {code, message})으로 쓴다.
- * GlobalExceptionHandler 는 컨트롤러 안의 예외만 받으므로 Spring Security 실패는 여기서 처리한다.
- * <ul>
- *   <li>토큰 없음/무효로 보호된 경로 접근 → 401 UNAUTHORIZED</li>
- *   <li>토큰은 유효하지만 세션이 거부됨 → JWT 필터가 {@link #reject} 로 남긴 사유(SESSION_EXPIRED / SESSION_REPLACED / 503 SESSION_STORE_UNAVAILABLE)</li>
- *   <li>인증은 됐지만 권한 없음 → 403 FORBIDDEN</li>
- *   <li>방화벽(StrictHttpFirewall)이 거부한 비정상 요청(`//`, `;`, 인코딩된 `..`·`/`, 허용되지 않은 메서드·헤더 문자 등) → 400 BAD_REQUEST</li>
- * </ul>
+ * 필터 단계(Spring Security)의 실패를 ErrorResponse 로 쓴다: 토큰 없음·무효 401 UNAUTHORIZED,
+ * 세션 거부는 JWT 필터가 {@link #reject} 로 남긴 사유(SESSION_EXPIRED·REPLACED·503 STORE_UNAVAILABLE),
+ * 권한 없음 403 FORBIDDEN, 방화벽(StrictHttpFirewall) 거부 400.
  */
 @Slf4j
 @Component
@@ -58,7 +53,7 @@ public class SecurityErrorHandler implements AuthenticationEntryPoint, AccessDen
 		write(request, response, CommonErrorCode.FORBIDDEN);
 	}
 
-	/** Spring Security 가 이 타입의 빈을 찾아 방화벽 거부 응답에 쓴다(기본 동작은 sendError(400) → HTML/오류 페이지). */
+	/** 방화벽 거부 응답(기본 동작은 HTML 오류 페이지) */
 	@Override
 	public void handle(HttpServletRequest request, HttpServletResponse response, RequestRejectedException e)
 			throws IOException {

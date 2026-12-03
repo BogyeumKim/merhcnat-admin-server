@@ -7,10 +7,8 @@ import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 
 /**
- * 인증 감사 로그({@link AuthAuditFilter})에 남길 값을 요청 속성에 모아 두는 곳.
- * 요청을 처리하는 쪽(로그인 서비스·챌린지 검증·JWT 필터·예외 처리기)은 아는 값만 기록하고, 로그는 필터가 요청 끝에 한 줄로 남긴다.
- * 원문 아이디·기기 ID 는 저장하지 않는다(마스킹·해시 앞자리만).
- * 요청 스레드 밖(배치·비동기)에서 호출하면 요청 속성이 없어 아무것도 기록하지 않는다(예외 없이 무시).
+ * 인증 감사 로그({@link AuthAuditFilter})에 남길 값을 요청 속성에 모은다. 처리하는 쪽은 아는 값만 기록하고, 필터가 요청 끝에 한 줄로 쓴다.
+ * 원문 아이디·기기 ID 는 넣지 않는다. 요청 스레드 밖에서는 아무것도 하지 않는다.
  */
 @UtilityClass
 public class AuthAuditContext {
@@ -48,10 +46,7 @@ public class AuthAuditContext {
 		put(INTEGRITY, verdict);
 	}
 
-	/**
-	 * 응답에는 드러내지 않는 내부 실패 사유. 응답 code 를 하나로 합친 실패(예: 생체 BIOMETRIC_INVALID)를 감사 로그에서 나눠 보기 위해 쓴다
-	 * (예: 기기 비밀키 불일치와 서명 불일치(의심 신호) 구분). 비밀 값은 넣지 않는다.
-	 */
+	/** 응답에는 합쳐 둔 실패의 내부 사유·통과 경로(예: BIOMETRIC_INVALID 중 SIGNATURE_INVALID). 비밀 값은 넣지 않는다 */
 	public void reason(String reason) {
 		put(REASON, reason);
 	}
@@ -65,10 +60,8 @@ public class AuthAuditContext {
 	}
 
 	/**
-	 * 로그인 시도 ID(att): 챌린지 jti 의 SHA-256 앞 12자. login(MFA_REQUIRED) → otp/send → otp/verify 는 같은 MFA 챌린지를 쓰므로
-	 * 같은 att 로 묶인다(요청마다 다른 traceId 와 달리 로그인 1회를 잇는 값). jti 원문은 챌린지 소진 대조값이라 남기지 않는다.
-	 * 한 요청에서는 처음 기록한 값을 유지한다: otp/verify 가 비밀번호 변경 챌린지(새 jti)를 발급해도 그 줄은 MFA 의 att 로 남고,
-	 * 이후 password/temp 는 비밀번호 변경 챌린지의 att 로 따로 묶인다.
+	 * 로그인 시도 ID(att) = 챌린지 jti 의 SHA-256 앞 12자. 같은 MFA 챌린지를 쓰는 login → otp·biometric 요청을 하나로 묶는다
+	 * (jti 원문은 남기지 않음). 한 요청에서는 처음 값을 유지한다(otp/verify 가 pwc 를 발급해도 MFA att).
 	 */
 	public void loginAttempt(String challengeJti) {
 		RequestAttributes attributes = RequestContextHolder.getRequestAttributes();

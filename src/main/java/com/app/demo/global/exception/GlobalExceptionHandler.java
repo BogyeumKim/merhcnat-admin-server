@@ -25,21 +25,10 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /**
- * 모든 예외를 실패 응답 {@link ErrorResponse}({@code code, message, data})로 변환하는 단일 지점.
- *
- * <p>예외 처리 정책
- * <ul>
- *   <li>비즈니스 흐름(서비스·컨트롤러)에서는 try-catch 를 쓰지 않는다. 검증에 실패한 곳에서 {@link BusinessException} 을 던지고 여기서 응답을 만든다.</li>
- *   <li>try-catch 는 인프라 경계에서만 쓴다(JWT 파싱 실패 → Optional.empty, DB 중복키 경합, 암호화 라이브러리 checked 예외 → IllegalStateException).</li>
- *   <li>Spring MVC 표준 예외(404, 405, 415, 본문 형식 오류, 파라미터 누락·타입 불일치 등)는 {@link ResponseEntityExceptionHandler} 가 받아
- *       {@link #handleExceptionInternal} 에서 같은 ErrorResponse 로 바꾼다.</li>
- *   <li>필터 단계의 인증/인가 실패는 컨트롤러에 도달하지 않으므로 global.security 의 {@code SecurityErrorHandler} 가 같은 ErrorResponse 로 응답한다.</li>
- * </ul>
- * 로그: 클라이언트 오류(4xx)는 WARN 한 줄, 예상하지 못한 오류(5xx)는 ERROR + 스택트레이스. 비밀번호·토큰·OTP 값은 남기지 않는다.
- * 요청 경로는 공격자가 정하는 값이라 {@link LogSafe} 로 잘라서(제어 문자 제거) 남긴다.
- *
- * <p>오류 응답은 Content-Type 을 JSON 으로 고정한다. 클라이언트가 {@code Accept: application/xml} 처럼 JSON 을 받지 않겠다고 해도
- * 오류 응답은 항상 JSON 으로 내려간다(그렇지 않으면 오류 응답 자체를 쓰지 못해 상태 코드가 뒤바뀐다).
+ * 컨트롤러 안의 모든 예외 → 실패 응답 {@link ErrorResponse}({code, message, data}) 단일 지점.
+ * Spring MVC 표준 예외(404·405·415·형식 오류 등)도 같은 형식으로 바꾼다. 필터 단계 실패는 SecurityErrorHandler 담당.
+ * 로그: 4xx 는 WARN 한 줄, 5xx 는 ERROR + 스택트레이스(경로는 {@link LogSafe} 로 정리).
+ * Content-Type 은 항상 JSON(Accept 가 JSON 이 아니어도 — 아니면 오류 응답을 못 써 status 가 바뀐다).
  */
 @Slf4j
 @RestControllerAdvice
@@ -104,21 +93,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		return toResponse(ex, errorCode, null, HttpHeaders.EMPTY, request);
 	}
 
-	/**
-	 * 그 밖의 Spring MVC 표준 예외(404, 405, 406, 413, 415, 파라미터 누락·타입 불일치 등): HTTP status 로 ErrorCode 를 고른다.
-	 * 프레임워크가 정한 헤더(405 의 Allow, 415 의 Accept 등 HTTP 표준이 요구하는 헤더)는 그대로 내려준다.
-	 */
+	/** 그 밖의 Spring MVC 표준 예외: HTTP status 로 ErrorCode 를 고르고, 표준 헤더(405 Allow 등)는 그대로 둔다 */
 	@Override
 	protected ResponseEntity<Object> handleExceptionInternal(Exception ex, @Nullable Object body, HttpHeaders headers,
 			HttpStatusCode statusCode, WebRequest request) {
 		return toResponse(ex, CommonErrorCode.fromStatus(statusCode.value()), null, headers, request);
 	}
 
-	/**
-	 * Spring MVC 예외용: 로그를 남기고 ErrorResponse 로 바꾼다.
-	 * 반환 타입이 {@code ResponseEntity<Object>} 인 것은 부모 {@link ResponseEntityExceptionHandler} 의 재정의 메서드 시그니처를
-	 * 따라야 하기 때문이며, 본문은 항상 {@link ErrorResponse} 이다.
-	 */
+	/** Spring MVC 예외용: 로그 + ErrorResponse. 반환 타입 Object 는 부모 시그니처 때문(본문은 항상 ErrorResponse) */
 	private static ResponseEntity<Object> toResponse(Exception ex, ErrorCode errorCode, @Nullable ErrorDetail data, HttpHeaders headers,
 			WebRequest request) {
 		String target = request instanceof ServletWebRequest web

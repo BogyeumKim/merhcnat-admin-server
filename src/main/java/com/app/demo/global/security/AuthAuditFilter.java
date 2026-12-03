@@ -20,18 +20,10 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.util.UrlPathHelper;
 
 /**
- * 인증 감사 로그: 인증 관련 요청 1건당 결과를 {@code AUTH_AUDIT} 로거에 한 줄로 남긴다.
+ * 인증 감사 로그: 인증·계정 관리 요청 1건당 결과를 {@code AUTH_AUDIT} 로거에 한 줄로 남긴다(비밀 값은 남기지 않음).
  * <pre>event=LOGIN result=MFA_REQUIRED status=200 user=mfa**ll att=5c1e0a9b7d22 ip=10.0.0.1 device=3fa2b1c9 integrity=UNVERIFIED</pre>
- * 생체 이벤트는 기록된 경우에만 reason(내부 실패 사유)·key(생체 키 ID 앞 8자)·platform 을 덧붙인다.
- * <pre>event=BIO_VERIFY result=BIOMETRIC_INVALID status=401 ... integrity=- reason=SIGNATURE_INVALID key=9c0d71ab</pre>
- * att(로그인 시도 ID)는 login → otp/send → otp/verify 를 하나로 묶는다({@link AuthAuditContext#loginAttempt}). 요청 단위 추적은
- * 로그 패턴의 traceId 로 한다.
- * 시각은 로그 패턴이 붙인다. 비밀번호·OTP·토큰·연락처·기기 비밀키는 절대 남기지 않는다.
- * 같은 값을 SLF4J key-value(audit.event, audit.result …)로도 실어, 운영 JSON 로그(ECS)에서 각각 검색 가능한 필드가 된다.
- * ECS 표준 필드(event·user 객체)와 이름이 겹치지 않도록 audit. 접두사를 붙인다.
- * Spring Security 필터보다 바깥에서 동작해 401(토큰 없음)까지 기록한다. IP 는 Tomcat RemoteIpValve 가
- * 신뢰하는 프록시(server.tomcat.remoteip.internal-proxies)가 보낸 X-Forwarded-For 만 반영한 값이다.
- * 이벤트는 디코드된 애플리케이션 내부 경로로 찾아 {@code /%61pi/...} 같은 인코딩 경로로 기록을 피할 수 없다.
+ * reason·key·platform 은 기록된 이벤트(생체·step-up)에만 붙는다. 같은 값을 key-value(audit.*)로도 실어 ECS JSON 에서 검색한다.
+ * Security 필터 바깥에서 동작해 401 까지 기록하고, 이벤트는 디코드된 내부 경로로 찾는다(인코딩 우회 방지).
  */
 @Slf4j(topic = "AUTH_AUDIT") // 감사 로그는 전용 로거 이름으로 분리해 별도 파일·수집기로 보낼 수 있게 한다
 @Component

@@ -21,14 +21,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * 요청 본문 크기 상한(64KB). Tomcat 의 maxPostSize 는 폼 전송에만 적용되고 JSON 본문에는 상한이 없어서 직접 막는다.
- * <ul>
- *   <li>Content-Length 가 상한을 넘으면 본문을 읽기 전에 413 PAYLOAD_TOO_LARGE 로 응답한다.</li>
- *   <li>길이를 알 수 없는 chunked 요청은 읽는 도중 상한을 넘는 순간 {@link PayloadTooLargeException} 을 던지고,
- *       GlobalExceptionHandler 가 413 으로 바꾼다.</li>
- * </ul>
- * 모든 필터(Logbook 본문 로그·감사·보안)보다 먼저 실행해 큰 본문이 버퍼링·인증 처리까지 가지 않게 한다.
- * (Logbook 의 logbookFilter 는 {@code LOWEST_PRECEDENCE}. secureLogbookFilter 는 설정으로 끈다 — application.yaml 의 logbook.secure-filter)
+ * 요청 본문 크기 상한 64KB(Tomcat maxPostSize 는 폼에만 적용되어 JSON 은 직접 막는다) → 413 PAYLOAD_TOO_LARGE.
+ * Content-Length 초과는 읽기 전에, chunked 는 읽는 도중 상한을 넘는 순간 막는다. 모든 필터(Logbook 포함)보다 먼저 실행한다.
  */
 @Slf4j
 @Component
@@ -53,8 +47,7 @@ public class RequestBodyLimitFilter extends OncePerRequestFilter {
 			chain.doFilter(request, response);
 			return;
 		}
-		// 길이를 모르는(chunked) 본문: 상한을 넘으면 읽는 쪽에서 예외가 난다. Logbook 처럼 MVC 앞의 필터가 본문을 먼저 읽으면
-		// GlobalExceptionHandler 를 거치지 않으므로 여기서 413 으로 바꾼다.
+		// chunked: MVC 앞의 필터(Logbook)가 먼저 읽다 넘으면 GlobalExceptionHandler 를 거치지 않으므로 여기서 413 으로 바꾼다
 		try {
 			chain.doFilter(new LimitedBodyRequest(request), response);
 		} catch (PayloadTooLargeException _) {

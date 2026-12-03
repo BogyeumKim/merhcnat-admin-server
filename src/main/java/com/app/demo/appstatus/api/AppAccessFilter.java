@@ -28,10 +28,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.util.UrlPathHelper;
 
 /**
- * 모든 /api 요청(로그인 전/후)의 입구: 점검 기간이면 503 MAINTENANCE, 앱 버전이 필수 버전보다 낮으면 403 UPDATE_REQUIRED.
- * 점검을 적용할 경로는 app-status.maintenance-path-prefix 한 곳에서 정한다(지금 "/api/" = 전체, "/api/auth/" 로 바꾸면 로그인 단계만).
- * 본문 크기 제한 다음, 감사 로그·보안 필터보다 먼저 실행해 점검 중에는 인증 처리까지 가지 않게 한다.
- * 경로는 원문 URI 가 아니라 디코드된 애플리케이션 내부 경로로 판단한다({@code /%61pi/...} 같은 인코딩으로 우회 불가).
+ * 모든 /api 요청의 입구: 점검 기간이면 503 MAINTENANCE, 필수 버전 미만이면 403 UPDATE_REQUIRED.
+ * 본문 크기 제한 다음, 감사·보안 필터보다 먼저 실행한다. 경로는 디코드된 내부 경로로 본다(인코딩 우회 방지).
  */
 @Slf4j
 @Component
@@ -61,8 +59,8 @@ public class AppAccessFilter extends OncePerRequestFilter {
 		AccessDecision decision = access.decide(maintenanceApplies, platformHeader, versionHeader);
 		switch (decision) {
 			case AccessDecision.Allowed _ -> chain.doFilter(request, response);
-			case AccessDecision.UnderMaintenance maintenance -> writeMaintenance(response, maintenance.getWindow());
-			case AccessDecision.UpdateRequired update -> writeUpdateRequired(response, update.getRequired());
+			case AccessDecision.UnderMaintenance maintenance -> writeMaintenance(response, maintenance.window());
+			case AccessDecision.UpdateRequired update -> writeUpdateRequired(response, update.required());
 			case AccessDecision.InvalidClientHeaders _ -> {
 				log.warn("[{}] {} - invalid app version headers", CommonErrorCode.INVALID_INPUT.getCode(), LogSafe.target(request));
 				writer.write(response, CommonErrorCode.INVALID_INPUT);
