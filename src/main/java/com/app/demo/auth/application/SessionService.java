@@ -95,7 +95,7 @@ public class SessionService {
 		return store.countActive();
 	}
 
-	/** 관리자 강제 로그아웃(토큰과 무관하게 그 사용자의 세션을 지운다). 그 사용자의 다음 요청은 401 SESSION_EXPIRED 가 되어 앱이 로그인 화면으로 간다 */
+	/** 관리자 강제 로그아웃: 토큰과 무관하게 세션을 지운다(다음 요청 401 SESSION_EXPIRED) */
 	public void forceLogout(String userId) {
 		end(userId);
 	}

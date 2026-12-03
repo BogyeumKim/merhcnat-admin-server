@@ -30,7 +30,7 @@ public class MfaChallenge {
 	/** 마지막으로 인증에 성공한 수단. 이력이 없거나 지금 쓸 수 없는 수단이면 null(응답에서 제외) */
 	private final @Nullable OtpChannel lastUsedChannel;
 
-	/** 이후 send/verify 에 쓰는 5분짜리 서명 토큰(일회용) */
+	/** 이후 otp/send·otp/verify·biometric/verify 에 쓰는 서명 토큰(기본 5분, 발송마다 연장, 최대 15분, 일회용) */
 	private final String challengeToken;
 
 	/** 생체 2단계 인증 챌린지. 이 기기에 생체 키가 등록된 MESSAGE 계정이고 기기 비밀키가 맞을 때만, 그 외 null(응답에서 제외) */

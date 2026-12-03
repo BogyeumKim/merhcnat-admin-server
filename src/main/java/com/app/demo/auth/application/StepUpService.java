@@ -33,7 +33,7 @@ import org.springframework.stereotype.Service;
  * 본인 확인(step-up): 로그인한 사용자가 민감 작업(생체 키 등록) 전에 인증번호로 한 번 더 확인한다. Bearer 필요.
  * 시작 → 발송 → 확인 순서이고 모든 상태는 로그인 세션(Access-Token jti)에 묶여 세션이 바뀌면 함께 무효가 된다.
  * <ul>
- *   <li>로그인 직후(Access-Token iat 뒤 auth.biometric.recent-auth-seconds 안)는 본인 확인 없이 통과한다(recent-auth).</li>
+ *   <li>2단계 인증 직후(Access-Token auth_time 뒤 auth.biometric.recent-auth-seconds 안)는 본인 확인 없이 통과한다(recent-auth).</li>
  *   <li>인증번호 오류는 로그인과 같은 실패 횟수에 합산하고(한도 도달 시 400 ACCOUNT_LOCKED + 세션 삭제), 성공하면 0 으로 되돌린다.</li>
  *   <li>발송은 세션당 otp.max-sends-per-challenge 회까지(다시 시작해도 줄지 않는다).</li>
  *   <li>성공 표시는 용도별로 한 번만 쓴다(GETDEL). 오류는 모두 400 이다(로그인 상태는 유지).</li>

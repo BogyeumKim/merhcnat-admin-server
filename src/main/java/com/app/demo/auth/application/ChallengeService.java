@@ -26,7 +26,7 @@ import org.springframework.stereotype.Service;
  * 일회용 챌린지 토큰(서명된 JWT + user_info.mfa_jti) 발급·검증·소진.
  * 새로 발급하면 jti 가 바뀌어 이전 토큰은 자동 무효화된다(사용자당 최신 1개만 유효).
  * <ul>
- *   <li>MFA 챌린지: id/pw 통과 후 OTP 단계에서 사용. 기본 5분이고 OTP 를 발송할 때마다 연장되며(user_info.mfa_expires_at),
+ *   <li>MFA 챌린지: id/pw 통과 후 2단계 인증(OTP 또는 생체)에서 사용. 기본 5분이고 OTP 를 발송할 때마다 연장되며(user_info.mfa_expires_at),
  *       토큰 자체의 만료(로그인 시점 + 15분)가 절대 상한이다.</li>
  *   <li>비밀번호 변경 챌린지: 임시·만료 비밀번호를 바꿀 때 사용. 고정 시간(auth.password-change-challenge-seconds).</li>
  * </ul>

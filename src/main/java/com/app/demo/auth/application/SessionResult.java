@@ -32,6 +32,6 @@ public class SessionResult {
 	/** 등록된 생체 키 ID 앞 8자(BiometricKey.shortId). 미등록이면 null */
 	private final @Nullable String biometricKeyId;
 
-	/** 이번 로그인으로 새로 발급한 기기 비밀키(원문). 앱이 SecureStore 에 보관한다. 새로 발급하지 않았으면 null */
+	/** 이번 로그인으로 새로 발급한 기기 비밀키(원문). 로그인 완료마다 회전하며 앱이 SecureStore 에 보관한다 */
 	private final @Nullable String deviceSecret;
 }

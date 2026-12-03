@@ -126,7 +126,7 @@ public class LoginService {
 	}
 
 	/**
-	 * 기기 안내 정보. MATCH: 이 사용자에 등록된 기기와 같음(비밀키가 없거나 틀려 OTP 를 요구하는 경우 포함) / NONE: 최초
+	 * 기기 안내 정보. MATCH: 이 사용자에 등록된 기기와 같음(비밀키 일치와 무관) / NONE: 최초
 	 * / CHANGED: 본인의 다른 기기가 등록돼 있음 → 본인 아이디(마스킹), 이 기기가 다른 계정 소유 → 다른 계정 표시 + 그 계정 아이디(마스킹)
 	 */
 	private DeviceNotice deviceNotice(String userId, UserInfo info, DeviceInfo device) {

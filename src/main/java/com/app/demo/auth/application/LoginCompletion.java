@@ -41,12 +41,9 @@ class LoginCompletion {
 	private static final int DEVICE_SECRET_BYTES = 32;
 
 	/**
-	 * 두 계정이 같은 기기 ID 로 동시에 로그인을 완료하면 user_info.device_id UNIQUE 에 걸리거나(DuplicateKeyException)
-	 * 교착(MySQL 1213)이 날 수 있다. 상대 트랜잭션이 끝난 뒤 트랜잭션 전체를 한 번만 다시 실행하면
-	 * registerDevice ① 이 상대 행의 기기를 비우고 저장된다. 다시 실패하면 원래 예외 그대로(500) 올린다.
-	 * <p>교착은 PessimisticLockingFailureException 계열로 번역된다(1213 → 폐기 예정인 DeadlockLoserDataAccessException,
-	 * SQLState 40001 → PessimisticLockingFailureException). 잠금 대기 시간 초과(1205·3572 → CannotAcquireLockException)는
-	 * 이미 오래 기다린 뒤라 다시 기다리지 않도록 제외한다.
+	 * 기기 ID 경합 재시도: 두 계정이 같은 기기 ID 로 동시에 완료하면 UNIQUE 위반 또는 교착(1213·40001 → PessimisticLocking 계열)이 난다.
+	 * 트랜잭션 전체를 한 번만 다시 실행하면 registerDevice ① 이 상대 행의 기기를 비우고 저장된다(다시 실패하면 500).
+	 * 잠금 대기 시간 초과(1205·3572 → CannotAcquireLockException)는 이미 오래 기다렸으므로 제외.
 	 */
 	private static final RetryTemplate DEVICE_CONFLICT_RETRY = new RetryTemplate(RetryPolicy.builder()
 			.includes(DuplicateKeyException.class, PessimisticLockingFailureException.class)
