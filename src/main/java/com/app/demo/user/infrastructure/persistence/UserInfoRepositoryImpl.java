@@ -54,7 +54,18 @@ class UserInfoRepositoryImpl implements UserInfoRepository {
 
 	@Override
 	public void markLocked(String userId, LocalDateTime at) {
-		mapper.update(null, byUser(userId).set(UserInfoEntity::getLockedAt, at));
+		if (mapper.update(null, byUser(userId).set(UserInfoEntity::getLockedAt, at)) == 1) {
+			return;
+		}
+		// 비밀번호를 한 번도 맞히지 않아 행이 없는 사용자: 잠금 시각만 담아 만든다(잠기는 순간은 이미 계정 존재가 드러난 뒤)
+		UserInfoEntity created = new UserInfoEntity();
+		created.setUserId(userId);
+		created.setLockedAt(at);
+		try {
+			mapper.insert(created);
+		} catch (DuplicateKeyException _) {
+			mapper.update(null, byUser(userId).set(UserInfoEntity::getLockedAt, at)); // 동시 생성 경합: 생긴 행에 기록
+		}
 	}
 
 	@Override

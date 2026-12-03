@@ -10,6 +10,9 @@ import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.MessageSourceResolvable;
+import org.springframework.dao.DataAccessException;
+import org.springframework.data.redis.RedisConnectionFailureException;
+import org.springframework.data.redis.RedisSystemException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
@@ -47,6 +50,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException e, HttpServletRequest request) {
 		log.warn("[{}] {}", CommonErrorCode.FORBIDDEN.getCode(), LogSafe.target(request));
 		return respond(CommonErrorCode.FORBIDDEN, null);
+	}
+
+	/**
+	 * 서비스 안 Redis 장애(세션·챌린지·nonce·본인 확인 저장소) → 503 SESSION_STORE_UNAVAILABLE. JWT 필터의 fail-closed 와 같은 코드·로그.
+	 * DB 오류(그 밖의 DataAccessException)는 500 그대로다.
+	 */
+	@ExceptionHandler({RedisConnectionFailureException.class, RedisSystemException.class})
+	public ResponseEntity<ErrorResponse> handleRedisUnavailable(DataAccessException e, HttpServletRequest request) {
+		log.error("[{}] {} - {}", CommonErrorCode.SESSION_STORE_UNAVAILABLE.getCode(), LogSafe.target(request), e.getClass().getSimpleName());
+		return respond(CommonErrorCode.SESSION_STORE_UNAVAILABLE, null);
 	}
 
 	/** 예상하지 못한 오류 → 500. 내부 내용은 응답에 노출하지 않고 로그로만 남긴다. */

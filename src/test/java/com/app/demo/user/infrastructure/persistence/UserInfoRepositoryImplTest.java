@@ -41,6 +41,8 @@ class UserInfoRepositoryImplTest {
 	void setUp() {
 		userMapper.deleteById(USER_ID);
 		userMapper.deleteById(OTHER_USER_ID);
+		infoMapper.deleteById(USER_ID);
+		infoMapper.deleteById(OTHER_USER_ID);
 		insertUser(USER_ID, 1);
 	}
 
@@ -48,6 +50,8 @@ class UserInfoRepositoryImplTest {
 	void tearDown() {
 		userMapper.deleteById(USER_ID);
 		userMapper.deleteById(OTHER_USER_ID);
+		infoMapper.deleteById(USER_ID);
+		infoMapper.deleteById(OTHER_USER_ID);
 	}
 
 	private void insertUser(String userId, int loginType) {
@@ -206,5 +210,20 @@ class UserInfoRepositoryImplTest {
 		assertThat(infos.clearPush(USER_ID, "zz-push-device", NOW.plusMinutes(2))).isTrue();
 		// 같은 값으로 다시 써도 true: 조건에 맞은 행 수 기준(URL 에 useAffectedRows=true 를 넣으면 깨진다)
 		assertThat(infos.clearPush(USER_ID, "zz-push-device", NOW.plusMinutes(2))).isTrue();
+	}
+
+	@Test
+	@DisplayName("비밀번호를 맞힌 적 없어 행이 없는 사용자도 잠금 시각이 기록된다(행을 만들어 기록)")
+	void markLockedCreatesMissingRow() {
+		UserEntity user = new UserEntity();
+		user.setUserId(OTHER_USER_ID);
+		user.setLoginType(1);
+		userMapper.insert(user); // user_info 행 없음
+
+		infos.markLocked(OTHER_USER_ID, NOW);
+		assertThat(infos.find(OTHER_USER_ID).map(UserInfo::getLockedAt)).contains(NOW);
+
+		infos.markLocked(OTHER_USER_ID, NOW.plusMinutes(1)); // 행이 있으면 UPDATE
+		assertThat(infos.find(OTHER_USER_ID).map(UserInfo::getLockedAt)).contains(NOW.plusMinutes(1));
 	}
 }

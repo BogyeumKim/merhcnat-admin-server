@@ -24,6 +24,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.data.redis.RedisConnectionFailureException;
+import org.springframework.data.redis.RedisSystemException;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -64,6 +67,16 @@ class HttpErrorHandlingTest {
 		@GetMapping("/api/test-probe/param")
 		String param(@RequestParam int n) {
 			return String.valueOf(n);
+		}
+
+		/** 서비스 안에서 Redis 장애가 난 상황 */
+		@GetMapping("/api/test-probe/redis-down")
+		String redisDown(@RequestParam String kind) {
+			throw switch (kind) {
+				case "connection" -> new RedisConnectionFailureException("down");
+				case "system" -> new RedisSystemException("down", new IllegalStateException());
+				default -> new DataAccessResourceFailureException("db down");
+			};
 		}
 	}
 
@@ -140,6 +153,15 @@ class HttpErrorHandlingTest {
 	void missingOrMistypedParamIs400() throws Exception {
 		expectEnvelope(mvc.perform(auth(get("/api/test-probe/param"))), 400, "BAD_REQUEST");
 		expectEnvelope(mvc.perform(auth(get("/api/test-probe/param").param("n", "abc"))), 400, "BAD_REQUEST");
+	}
+
+	@Test
+	void redisFailureInServiceIs503ButDbFailureStays500() throws Exception {
+		expectEnvelope(mvc.perform(auth(get("/api/test-probe/redis-down").param("kind", "connection"))), 503,
+				"SESSION_STORE_UNAVAILABLE");
+		expectEnvelope(mvc.perform(auth(get("/api/test-probe/redis-down").param("kind", "system"))), 503,
+				"SESSION_STORE_UNAVAILABLE");
+		expectEnvelope(mvc.perform(auth(get("/api/test-probe/redis-down").param("kind", "db"))), 500, "INTERNAL_ERROR");
 	}
 
 	// ── 공개 엔드포인트(/api/auth/**) ──

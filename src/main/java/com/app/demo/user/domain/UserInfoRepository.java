@@ -7,7 +7,7 @@ import org.jspecify.annotations.Nullable;
 /** 사용자 부가정보(user_info) 저장소. 조건부 UPDATE 는 동시 요청 경합을 막고, 반영 여부를 boolean 으로 돌려준다. */
 public interface UserInfoRepository {
 
-	/** 없으면 기본값으로 생성하고 조회. 행을 만드는 곳은 로그인 1단계(id/pw 통과) 한 곳뿐이다 */
+	/** 없으면 기본값으로 생성하고 조회. 로그인 1단계(id/pw 통과)에서만 부른다(잠금 기록 {@link #markLocked} 외에 행을 만드는 유일한 곳) */
 	UserInfo findOrCreate(String userId);
 
 	/** 조회만 한다(행을 만들지 않는다). 로그인 1단계를 거친 사용자는 행이 있다 */
@@ -16,7 +16,7 @@ public interface UserInfoRepository {
 	/** 이 기기가 등록된 사용자 아이디. 없으면 null */
 	@Nullable String findUserIdByDeviceId(String deviceId);
 
-	/** 계정 잠금 시각 기록(잠금 화면 표시용) */
+	/** 계정 잠금 시각 기록(잠금 화면 표시용). 행이 없으면 잠금 시각만 담아 만든다(비밀번호를 맞힌 적 없이 잠긴 사용자) */
 	void markLocked(String userId, LocalDateTime at);
 
 	// ── MFA 챌린지 (일회용, 최신 1개만 유효) ──
