@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.app.demo.appstatus.exception.AppStatusErrorCode;
 import com.app.demo.auth.exception.AuthErrorCode;
 import com.app.demo.merchant.exception.MerchantErrorCode;
+import com.app.demo.notification.exception.NotificationErrorCode;
 import com.app.demo.user.exception.UserErrorCode;
 import java.util.Arrays;
 import java.util.stream.Stream;
@@ -21,7 +22,8 @@ class ErrorCodeStatusSchemeTest {
 	@Test
 	@DisplayName("인증·사용자 맥락의 비즈니스 오류는 400 또는 401 만 쓴다")
 	void businessErrorsUseOnly400Or401() {
-		Stream<ErrorCode> business = Stream.of(AuthErrorCode.values(), UserErrorCode.values(), MerchantErrorCode.values())
+		Stream<ErrorCode> business = Stream.of(AuthErrorCode.values(), UserErrorCode.values(), MerchantErrorCode.values(),
+				NotificationErrorCode.values())
 				.flatMap(Arrays::stream);
 
 		assertThat(business.map(ErrorCode::getStatus))
@@ -38,8 +40,8 @@ class ErrorCodeStatusSchemeTest {
 	@Test
 	@DisplayName("403 은 업데이트 필요(UPDATE_REQUIRED)와 역할 권한 없음(FORBIDDEN) 둘뿐이고 앱은 code 로 구분한다")
 	void forbiddenCodes() {
-		Stream<ErrorCode> all = Stream.of(AuthErrorCode.values(), UserErrorCode.values(), MerchantErrorCode.values(), AppStatusErrorCode.values(),
-				CommonErrorCode.values()).flatMap(Arrays::stream);
+		Stream<ErrorCode> all = Stream.of(AuthErrorCode.values(), UserErrorCode.values(), MerchantErrorCode.values(),
+				NotificationErrorCode.values(), AppStatusErrorCode.values(), CommonErrorCode.values()).flatMap(Arrays::stream);
 
 		assertThat(all.filter(code -> code.getStatus() == HttpStatus.FORBIDDEN).map(ErrorCode::getCode))
 				.containsExactlyInAnyOrder("UPDATE_REQUIRED", "FORBIDDEN");
@@ -48,8 +50,8 @@ class ErrorCodeStatusSchemeTest {
 	@Test
 	@DisplayName("426 같은 특수 status 는 쓰지 않는다")
 	void noSpecialStatuses() {
-		Stream<ErrorCode> all = Stream.of(AuthErrorCode.values(), UserErrorCode.values(), MerchantErrorCode.values(), AppStatusErrorCode.values(),
-				CommonErrorCode.values()).flatMap(Arrays::stream);
+		Stream<ErrorCode> all = Stream.of(AuthErrorCode.values(), UserErrorCode.values(), MerchantErrorCode.values(),
+				NotificationErrorCode.values(), AppStatusErrorCode.values(), CommonErrorCode.values()).flatMap(Arrays::stream);
 
 		assertThat(all.map(code -> code.getStatus().value()))
 				.doesNotContain(409, 423, 426, 429);

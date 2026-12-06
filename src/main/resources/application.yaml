@@ -87,6 +87,11 @@ merchant:
     # 단말기(1)·키오스크(2)는 여기에 넣어도 결제 요청 기능이 열리지 않는다(코드에서 항상 뺀다).
     # 키인 요청 = 단말기·키오스크를 뺀 모든 유형(keyin_flg), 현금영수증 = 간편결제(6)만(자동 발행) — 코드 규칙
 
+notification:                  # 알림함
+  retention-days: 90           #   보관 일수(지난 알림은 조회에서 빠지고 아래 작업이 지운다)
+  cleanup-cron: "0 30 4 * * *" #   보관 기간 정리 시각(app.time-zone 기준, 매일 04:30)
+  cleanup-batch-size: 1000     #   DELETE 한 번에 지우는 최대 행 수
+
 app-status:
   maintenance-path-prefix: /api/   # 점검(503) 적용 경로. /api/ = 로그인 전후 전체, /api/auth/ 로 바꾸면 로그인 단계만
 
