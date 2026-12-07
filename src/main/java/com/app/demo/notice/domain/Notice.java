@@ -1,6 +1,7 @@
 package com.app.demo.notice.domain;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -16,12 +17,24 @@ public class Notice {
 	/** 공지가 바뀌면 id 도 바뀌어야 앱의 "오늘 하루 보지 않기"가 새 공지에 적용되지 않는다 */
 	private final String id;
 
+	private final NoticeCategory category;
+
 	private final String title;
 
 	private final String body;
 
 	private final @Nullable NoticeImage image;
 
-	/** 등록일 (홈의 최근 공지 표시용) */
-	private final LocalDate createdOn;
+	/** 등록 시각. 목록 정렬·커서 기준이고, 응답에는 날짜(createdOn)만 내보낸다 */
+	private final LocalDateTime createdAt;
+
+	/** 등록일(응답의 date) */
+	public LocalDate createdOn() {
+		return createdAt.toLocalDate();
+	}
+
+	/** 이 공지 다음(더 오래된) 공지부터 받는 목록 커서 */
+	public NoticeCursor cursor() {
+		return new NoticeCursor(createdAt, Long.parseLong(id));
+	}
 }

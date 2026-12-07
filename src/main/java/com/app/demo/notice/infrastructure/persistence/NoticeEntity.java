@@ -15,6 +15,7 @@ public class NoticeEntity {
 
 	@TableId(value = "id", type = IdType.AUTO)
 	private Long id;
+	private String category;
 	private String title;
 	private String body;
 	private String imageUrl;
