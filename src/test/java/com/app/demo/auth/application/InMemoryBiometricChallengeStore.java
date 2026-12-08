@@ -1,24 +1,28 @@
 package com.app.demo.auth.application;
 
-import com.app.demo.auth.domain.BiometricChallenge;
-import com.app.demo.auth.domain.BiometricChallengeStore;
-import java.time.Duration;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willAnswer;
+import static org.mockito.Mockito.mock;
+
+import com.app.demo.auth.infrastructure.redis.BiometricChallengeStore;
+import com.app.demo.auth.domain.model.BiometricChallenge;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import lombok.experimental.UtilityClass;
 
-/** 테스트용 챌린지 저장소: Redis GETDEL 처럼 한 번 꺼내면 지운다 */
-class InMemoryBiometricChallengeStore implements BiometricChallengeStore {
+/** 테스트용 챌린지 저장소 mock: Redis GETDEL 처럼 한 번 꺼내면 지운다 */
+@UtilityClass
+class InMemoryBiometricChallengeStore {
 
-	private final Map<String, BiometricChallenge> challenges = new HashMap<>();
-
-	@Override
-	public void save(BiometricChallenge challenge, Duration ttl) {
-		challenges.put(challenge.challengeId(), challenge);
-	}
-
-	@Override
-	public Optional<BiometricChallenge> consume(String challengeId) {
-		return Optional.ofNullable(challenges.remove(challengeId));
+	static BiometricChallengeStore create() {
+		Map<String, BiometricChallenge> challenges = new HashMap<>();
+		BiometricChallengeStore store = mock(BiometricChallengeStore.class);
+		willAnswer(call -> challenges.put(call.<BiometricChallenge>getArgument(0).challengeId(), call.getArgument(0)))
+				.given(store).save(any(), any());
+		given(store.consume(anyString())).willAnswer(call -> Optional.ofNullable(challenges.remove(call.<String>getArgument(0))));
+		return store;
 	}
 }

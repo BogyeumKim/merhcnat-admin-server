@@ -1,6 +1,5 @@
 package com.app.demo.notification.api;
 
-import com.app.demo.global.security.AuthUser;
 import com.app.demo.notification.api.dto.NotificationListRequest;
 import com.app.demo.notification.api.dto.NotificationListResponse;
 import com.app.demo.notification.api.dto.ReadAllRequest;
@@ -10,7 +9,8 @@ import com.app.demo.notification.api.dto.UnreadCountResponse;
 import com.app.demo.notification.application.NotificationListQuery;
 import com.app.demo.notification.application.NotificationService;
 import com.app.demo.notification.application.ReadAllCommand;
-import com.app.demo.notification.domain.NotificationPage;
+import com.app.demo.notification.domain.model.NotificationPage;
+import com.app.demo.support.security.AuthUser;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

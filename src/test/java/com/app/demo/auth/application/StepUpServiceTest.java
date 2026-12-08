@@ -1,5 +1,7 @@
 package com.app.demo.auth.application;
 
+import com.app.demo.auth.infrastructure.otp.OtpProperties;
+
 import static com.app.demo.auth.application.OtpServiceFixture.CLOCK;
 import static com.app.demo.auth.application.OtpServiceFixture.USER_ID;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -15,19 +17,18 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
-import com.app.demo.auth.config.OtpProperties;
-import com.app.demo.auth.domain.BiometricTestKeys;
-import com.app.demo.auth.domain.OtpChannel;
-import com.app.demo.auth.domain.OtpHasher;
-import com.app.demo.auth.domain.OtpSender;
-import com.app.demo.auth.domain.StepUpPurpose;
-import com.app.demo.auth.domain.StepUpSession;
-import com.app.demo.auth.domain.StepUpStore;
-import com.app.demo.auth.exception.AuthErrorCode;
-import com.app.demo.global.api.ErrorData;
-import com.app.demo.global.exception.BusinessException;
-import com.app.demo.global.exception.ErrorCode;
-import com.app.demo.global.security.AuthUser;
+import com.app.demo.auth.infrastructure.otp.OtpHasher;
+import com.app.demo.auth.infrastructure.redis.StepUpStore;
+import com.app.demo.auth.domain.exception.AuthErrorCode;
+import com.app.demo.auth.domain.model.BiometricTestKeys;
+import com.app.demo.auth.domain.model.OtpChannel;
+import com.app.demo.auth.domain.model.StepUpPurpose;
+import com.app.demo.auth.domain.model.StepUpSession;
+import com.app.demo.auth.infrastructure.otp.OtpSender;
+import com.app.demo.support.api.ErrorData;
+import com.app.demo.support.exception.BusinessException;
+import com.app.demo.support.exception.ErrorCode;
+import com.app.demo.support.security.AuthUser;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
@@ -50,7 +51,10 @@ class StepUpServiceTest {
 	private final OtpSender sender = mock(OtpSender.class);
 	private final OtpHasher hasher = mock(OtpHasher.class);
 	private final AccountLockService accountLock = mock(AccountLockService.class);
-	private final InMemoryStepUpStore store = new InMemoryStepUpStore();
+	private final Map<String, StepUpSession> sessions = new HashMap<>();
+	private final Map<String, Long> sends = new HashMap<>();
+	private final Map<String, StepUpPurpose> verified = new HashMap<>();
+	private final StepUpStore store = inMemoryStore(sessions, sends, verified);
 	private final OtpProperties otpProps = new OtpProperties(6, 300, 900, 180, 60, 5, "test-hash-secret", "000000");
 	private final StepUpService service = new StepUpService(store, sender, hasher, new OtpCodeGenerator(otpProps),
 			accountLock, otpProps, BiometricTestKeys.PROPS, CLOCK);
@@ -82,7 +86,7 @@ class StepUpServiceTest {
 
 		service.requireRecentAuth(auth(now.minusSeconds(300)), StepUpPurpose.BIO_ENROLL);
 
-		assertThat(store.verified).containsKey(JTI);
+		assertThat(verified).containsKey(JTI);
 		service.requireRecentAuth(oldLogin, StepUpPurpose.BIO_ENROLL); // 표시 소진으로 통과
 		assertError(() -> service.requireRecentAuth(oldLogin, StepUpPurpose.BIO_ENROLL), AuthErrorCode.STEP_UP_REQUIRED);
 	}
@@ -97,13 +101,13 @@ class StepUpServiceTest {
 		StepUpSentResult sent = service.send(oldLogin, send(OtpChannel.SMS));
 		assertThat(sent.getExpiresInSeconds()).isEqualTo(180);
 		assertThat(sent.getResendAfterSeconds()).isEqualTo(60);
-		assertThat(store.sessions.get(JTI).otpHash()).isEqualTo(CODE_HASH);
+		assertThat(sessions.get(JTI).otpHash()).isEqualTo(CODE_HASH);
 		verify(sender).send(eq(OtpChannel.SMS), anyString(), eq("000000"));
 
 		long ttl = service.verify(oldLogin, verifyCmd("000000"));
 
 		assertThat(ttl).isEqualTo(300);
-		assertThat(store.sessions).doesNotContainKey(JTI);
+		assertThat(sessions).doesNotContainKey(JTI);
 		verify(accountLock).clearFailCount(USER_ID);
 		service.requireRecentAuth(oldLogin, StepUpPurpose.BIO_ENROLL);
 		assertError(() -> service.requireRecentAuth(oldLogin, StepUpPurpose.BIO_ENROLL), AuthErrorCode.STEP_UP_REQUIRED); // 1회만
@@ -122,7 +126,7 @@ class StepUpServiceTest {
 				});
 		verify(accountLock).verifySecret(eq(USER_ID), any(), any());
 		verify(accountLock, never()).clearFailCount(any());
-		assertThat(store.verified).isEmpty();
+		assertThat(verified).isEmpty();
 	}
 
 	@Test
@@ -162,8 +166,8 @@ class StepUpServiceTest {
 
 		service.send(oldLogin, send(OtpChannel.SMS));
 
-		assertThat(store.sessions.get(JTI).expiresAt()).isEqualTo(t + 100); // 시작 + 900
-		assertThat(store.sessions.get(JTI).otpExpiresAt()).isEqualTo(t + 180);
+		assertThat(sessions.get(JTI).expiresAt()).isEqualTo(t + 100); // 시작 + 900
+		assertThat(sessions.get(JTI).otpExpiresAt()).isEqualTo(t + 180);
 	}
 
 	@Test
@@ -198,7 +202,7 @@ class StepUpServiceTest {
 		willThrow(new BusinessException(AuthErrorCode.ACCOUNT_LOCKED)).given(accountLock).clearFailCount(USER_ID);
 
 		assertError(() -> service.verify(oldLogin, verifyCmd("000000")), AuthErrorCode.ACCOUNT_LOCKED);
-		assertThat(store.verified).isEmpty();
+		assertThat(verified).isEmpty();
 	}
 
 	/** authTime = 2단계 인증 완료 시각(토큰 auth_time). null 이면 auth_time 이 없던 배포 전 토큰 */
@@ -219,41 +223,17 @@ class StepUpServiceTest {
 		assertThatThrownBy(call).isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.getErrorCode()).isEqualTo(expected));
 	}
 
-	/** 테스트용 저장소: Redis 의 TTL 은 무시하고 GETDEL·INCR 의미만 흉내 낸다 */
-	private static final class InMemoryStepUpStore implements StepUpStore {
-
-		private final Map<String, StepUpSession> sessions = new HashMap<>();
-		private final Map<String, Long> sends = new HashMap<>();
-		private final Map<String, StepUpPurpose> verified = new HashMap<>();
-
-		@Override
-		public void save(String sessionJti, StepUpSession session, Duration ttl) {
-			sessions.put(sessionJti, session);
-		}
-
-		@Override
-		public Optional<StepUpSession> find(String sessionJti) {
-			return Optional.ofNullable(sessions.get(sessionJti));
-		}
-
-		@Override
-		public void delete(String sessionJti) {
-			sessions.remove(sessionJti);
-		}
-
-		@Override
-		public long incrementSends(String sessionJti, Instant sessionExpiresAt) {
-			return sends.merge(sessionJti, 1L, Long::sum);
-		}
-
-		@Override
-		public void markVerified(String sessionJti, StepUpPurpose purpose, Duration ttl) {
-			verified.put(sessionJti, purpose);
-		}
-
-		@Override
-		public boolean consumeVerified(String sessionJti, StepUpPurpose purpose) {
-			return purpose == verified.remove(sessionJti);
-		}
+	/** Redis 의 TTL 은 무시하고 GETDEL·INCR 의미만 흉내 내는 저장소 mock */
+	private static StepUpStore inMemoryStore(Map<String, StepUpSession> sessions, Map<String, Long> sends,
+			Map<String, StepUpPurpose> verified) {
+		StepUpStore store = mock(StepUpStore.class);
+		willAnswer(call -> sessions.put(call.getArgument(0), call.getArgument(1))).given(store).save(anyString(), any(), any());
+		given(store.find(anyString())).willAnswer(call -> Optional.ofNullable(sessions.get(call.<String>getArgument(0))));
+		willAnswer(call -> sessions.remove(call.<String>getArgument(0))).given(store).delete(anyString());
+		given(store.incrementSends(anyString(), any())).willAnswer(call -> sends.merge(call.getArgument(0), 1L, Long::sum));
+		willAnswer(call -> verified.put(call.getArgument(0), call.getArgument(1))).given(store).markVerified(anyString(), any(), any());
+		given(store.consumeVerified(anyString(), any()))
+				.willAnswer(call -> call.getArgument(1) == verified.remove(call.<String>getArgument(0)));
+		return store;
 	}
 }

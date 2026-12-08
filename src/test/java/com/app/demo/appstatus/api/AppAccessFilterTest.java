@@ -7,11 +7,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.app.demo.appstatus.application.AppStatusSnapshot;
-import com.app.demo.appstatus.domain.AppPlatform;
-import com.app.demo.appstatus.domain.AppStatus;
-import com.app.demo.appstatus.domain.AppVersion;
-import com.app.demo.appstatus.domain.MaintenanceWindow;
-import com.app.demo.appstatus.domain.VersionRelease;
+import com.app.demo.appstatus.domain.model.AppPlatform;
+import com.app.demo.appstatus.domain.model.AppStatus;
+import com.app.demo.appstatus.domain.model.AppVersion;
+import com.app.demo.appstatus.domain.model.MaintenanceWindow;
+import com.app.demo.appstatus.domain.model.VersionRelease;
 import java.net.URI;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -23,9 +23,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.context.ActiveProfiles;
 
 /** 점검 기간(503)·필수 버전(403)·버전 헤더 검증(400)이 로그인 전/후 모든 /api 요청에 적용되는지 검증한다. */
 @ActiveProfiles("local") // DB·Redis 접속 정보와 테스트용 비밀 값은 application-local.yaml 에 있다

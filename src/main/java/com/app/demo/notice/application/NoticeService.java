@@ -1,12 +1,12 @@
 package com.app.demo.notice.application;
 
-import com.app.demo.global.exception.BusinessException;
-import com.app.demo.notice.domain.Notice;
-import com.app.demo.notice.domain.NoticeCategory;
-import com.app.demo.notice.domain.NoticeCursor;
-import com.app.demo.notice.domain.NoticePage;
-import com.app.demo.notice.domain.NoticeRepository;
-import com.app.demo.notice.exception.NoticeErrorCode;
+import com.app.demo.notice.domain.exception.NoticeErrorCode;
+import com.app.demo.notice.domain.model.Notice;
+import com.app.demo.notice.domain.model.NoticeCategory;
+import com.app.demo.notice.domain.model.NoticeCursor;
+import com.app.demo.notice.domain.model.NoticePage;
+import com.app.demo.notice.domain.repository.NoticeRepository;
+import com.app.demo.support.exception.BusinessException;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;

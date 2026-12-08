@@ -1,7 +1,7 @@
 package com.app.demo.user.application;
 
-import com.app.demo.user.domain.UserRepository;
-import com.app.demo.user.domain.UserScopeIds;
+import com.app.demo.user.domain.model.UserScopeIds;
+import com.app.demo.user.domain.repository.UserRepository;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

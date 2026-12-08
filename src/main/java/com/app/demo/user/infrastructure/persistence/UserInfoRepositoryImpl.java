@@ -1,8 +1,10 @@
 package com.app.demo.user.infrastructure.persistence;
 
-import com.app.demo.user.domain.DeviceInfo;
-import com.app.demo.user.domain.UserInfo;
-import com.app.demo.user.domain.UserInfoRepository;
+import com.app.demo.user.domain.model.DeviceInfo;
+import com.app.demo.user.domain.model.UserInfo;
+import com.app.demo.user.domain.repository.UserInfoRepository;
+import com.app.demo.user.infrastructure.persistence.entity.UserInfoEntity;
+import com.app.demo.user.infrastructure.persistence.mapper.UserInfoMapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import java.time.LocalDateTime;

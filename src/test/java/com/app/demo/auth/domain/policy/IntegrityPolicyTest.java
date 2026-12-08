@@ -2,9 +2,9 @@ package com.app.demo.auth.domain.policy;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.app.demo.auth.domain.IntegrityMode;
-import com.app.demo.auth.domain.IntegrityVerdict;
-import com.app.demo.auth.exception.AuthErrorCode;
+import com.app.demo.auth.domain.exception.AuthErrorCode;
+import com.app.demo.auth.domain.model.IntegrityMode;
+import com.app.demo.auth.domain.model.IntegrityVerdict;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

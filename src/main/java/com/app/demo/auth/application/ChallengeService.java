@@ -1,20 +1,20 @@
 package com.app.demo.auth.application;
 
-import com.app.demo.auth.config.AuthProperties;
-import com.app.demo.auth.config.OtpProperties;
-import com.app.demo.auth.domain.IdMasking;
-import com.app.demo.auth.domain.ChallengeClaims;
-import com.app.demo.auth.domain.TokenProvider;
-import com.app.demo.auth.exception.AuthErrorCode;
-import com.app.demo.global.exception.BusinessException;
-import com.app.demo.global.security.AuthAuditContext;
-import com.app.demo.global.security.Sha256;
-import com.app.demo.user.domain.DeviceInfo;
-import com.app.demo.user.domain.PasswordChangeReason;
-import com.app.demo.user.domain.User;
-import com.app.demo.user.domain.UserInfo;
-import com.app.demo.user.domain.UserInfoRepository;
-import com.app.demo.user.domain.UserRepository;
+import com.app.demo.auth.infrastructure.otp.OtpProperties;
+
+import com.app.demo.auth.infrastructure.jwt.TokenProvider;
+import com.app.demo.auth.domain.exception.AuthErrorCode;
+import com.app.demo.auth.domain.model.ChallengeClaims;
+import com.app.demo.auth.support.IdMasking;
+import com.app.demo.support.exception.BusinessException;
+import com.app.demo.support.security.AuthAuditContext;
+import com.app.demo.support.security.Sha256;
+import com.app.demo.user.domain.model.DeviceInfo;
+import com.app.demo.user.domain.model.PasswordChangeReason;
+import com.app.demo.user.domain.model.User;
+import com.app.demo.user.domain.model.UserInfo;
+import com.app.demo.user.domain.repository.UserInfoRepository;
+import com.app.demo.user.domain.repository.UserRepository;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Optional;

@@ -1,6 +1,6 @@
 package com.app.demo.auth.application;
 
-import com.app.demo.auth.domain.OtpChannel;
+import com.app.demo.auth.domain.model.OtpChannel;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;

@@ -11,7 +11,7 @@ import com.app.demo.auth.application.BiometricEnrollService;
 import com.app.demo.auth.application.BiometricVerifyCommand;
 import com.app.demo.auth.application.BiometricVerifyService;
 import com.app.demo.auth.application.LoginStep;
-import com.app.demo.global.security.AuthUser;
+import com.app.demo.support.security.AuthUser;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

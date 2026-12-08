@@ -1,6 +1,6 @@
 package com.app.demo.notice.api.dto;
 
-import com.app.demo.notice.domain.Notice;
+import com.app.demo.notice.domain.model.Notice;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;

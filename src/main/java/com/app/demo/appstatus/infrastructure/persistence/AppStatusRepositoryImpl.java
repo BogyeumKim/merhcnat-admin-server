@@ -1,10 +1,14 @@
 package com.app.demo.appstatus.infrastructure.persistence;
 
-import com.app.demo.appstatus.domain.AppPlatform;
-import com.app.demo.appstatus.domain.AppStatusRepository;
-import com.app.demo.appstatus.domain.AppVersion;
-import com.app.demo.appstatus.domain.MaintenanceWindow;
-import com.app.demo.appstatus.domain.VersionRelease;
+import com.app.demo.appstatus.domain.model.AppPlatform;
+import com.app.demo.appstatus.domain.model.AppVersion;
+import com.app.demo.appstatus.domain.model.MaintenanceWindow;
+import com.app.demo.appstatus.domain.model.VersionRelease;
+import com.app.demo.appstatus.domain.repository.AppStatusRepository;
+import com.app.demo.appstatus.infrastructure.persistence.entity.AppMaintenanceEntity;
+import com.app.demo.appstatus.infrastructure.persistence.entity.AppVersionEntity;
+import com.app.demo.appstatus.infrastructure.persistence.mapper.AppMaintenanceMapper;
+import com.app.demo.appstatus.infrastructure.persistence.mapper.AppVersionMapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import java.time.LocalDateTime;
 import java.util.ArrayList;

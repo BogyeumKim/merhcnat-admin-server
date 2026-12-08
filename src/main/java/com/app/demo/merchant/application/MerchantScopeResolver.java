@@ -1,9 +1,9 @@
 package com.app.demo.merchant.application;
 
-import com.app.demo.global.security.UserRole;
-import com.app.demo.merchant.domain.MerchantScope;
+import com.app.demo.merchant.domain.model.MerchantScope;
+import com.app.demo.support.security.UserRole;
 import com.app.demo.user.application.UserScopeService;
-import com.app.demo.user.domain.UserScopeIds;
+import com.app.demo.user.domain.model.UserScopeIds;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;

@@ -1,6 +1,6 @@
 package com.app.demo.auth.application;
 
-import com.app.demo.auth.domain.BiometricSigningClaims;
+import com.app.demo.auth.domain.model.BiometricSigningClaims;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;

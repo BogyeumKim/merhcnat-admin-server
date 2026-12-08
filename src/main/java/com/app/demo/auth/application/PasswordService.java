@@ -1,15 +1,15 @@
 package com.app.demo.auth.application;
 
-import com.app.demo.auth.domain.AccessToken;
-import com.app.demo.auth.domain.PasswordPolicy;
-import com.app.demo.auth.domain.TokenProvider;
-import com.app.demo.auth.exception.AuthErrorCode;
-import com.app.demo.global.api.ErrorData;
-import com.app.demo.global.exception.BusinessException;
-import com.app.demo.global.exception.CommonErrorCode;
-import com.app.demo.global.security.AuthUser;
-import com.app.demo.user.domain.User;
-import com.app.demo.user.domain.UserRepository;
+import com.app.demo.auth.infrastructure.jwt.TokenProvider;
+import com.app.demo.auth.domain.exception.AuthErrorCode;
+import com.app.demo.auth.domain.model.AccessToken;
+import com.app.demo.auth.domain.policy.PasswordPolicy;
+import com.app.demo.support.api.ErrorData;
+import com.app.demo.support.exception.BusinessException;
+import com.app.demo.support.exception.CommonErrorCode;
+import com.app.demo.support.security.AuthUser;
+import com.app.demo.user.domain.model.User;
+import com.app.demo.user.domain.repository.UserRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;

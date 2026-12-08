@@ -1,8 +1,8 @@
 package com.app.demo.notification.api.dto;
 
 import com.app.demo.notification.application.NotificationListQuery;
-import com.app.demo.notification.domain.NotificationCategory;
-import com.app.demo.notification.domain.NotificationCursor;
+import com.app.demo.notification.domain.model.NotificationCategory;
+import com.app.demo.notification.domain.model.NotificationCursor;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;

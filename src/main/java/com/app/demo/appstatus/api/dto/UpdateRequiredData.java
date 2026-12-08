@@ -1,6 +1,6 @@
 package com.app.demo.appstatus.api.dto;
 
-import com.app.demo.global.api.ErrorDetail;
+import com.app.demo.support.api.ErrorDetail;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;

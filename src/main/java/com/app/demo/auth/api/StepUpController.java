@@ -10,7 +10,7 @@ import com.app.demo.auth.application.StepUpSentResult;
 import com.app.demo.auth.application.StepUpService;
 import com.app.demo.auth.application.StepUpStartResult;
 import com.app.demo.auth.application.StepUpVerifyCommand;
-import com.app.demo.global.security.AuthUser;
+import com.app.demo.support.security.AuthUser;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

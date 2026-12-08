@@ -1,6 +1,6 @@
 package com.app.demo.auth.application;
 
-import com.app.demo.user.domain.DeviceState;
+import com.app.demo.user.domain.model.DeviceState;
 import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;

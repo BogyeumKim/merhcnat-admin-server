@@ -1,6 +1,7 @@
 package com.app.demo.auth.application;
 
-import com.app.demo.auth.config.OtpProperties;
+import com.app.demo.auth.infrastructure.otp.OtpProperties;
+
 import java.security.SecureRandom;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;

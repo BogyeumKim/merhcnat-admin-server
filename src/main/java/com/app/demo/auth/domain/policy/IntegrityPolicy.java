@@ -1,9 +1,9 @@
 package com.app.demo.auth.domain.policy;
 
-import com.app.demo.auth.domain.IntegrityMode;
-import com.app.demo.auth.domain.IntegrityVerdict;
-import com.app.demo.auth.exception.AuthErrorCode;
-import com.app.demo.global.exception.ErrorCode;
+import com.app.demo.auth.domain.exception.AuthErrorCode;
+import com.app.demo.auth.domain.model.IntegrityMode;
+import com.app.demo.auth.domain.model.IntegrityVerdict;
+import com.app.demo.support.exception.ErrorCode;
 import java.util.Optional;
 import lombok.experimental.UtilityClass;
 

@@ -1,8 +1,7 @@
 package com.app.demo.auth.application;
 
-import com.app.demo.auth.config.AuthProperties;
-import com.app.demo.user.domain.PasswordChangeReason;
-import com.app.demo.user.domain.User;
+import com.app.demo.user.domain.model.PasswordChangeReason;
+import com.app.demo.user.domain.model.User;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Optional;

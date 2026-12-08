@@ -1,9 +1,9 @@
 package com.app.demo.merchant.infrastructure.persistence;
 
-import com.app.demo.merchant.domain.FeatureRules;
-import com.app.demo.merchant.domain.FeatureState;
-import com.app.demo.merchant.domain.MerchantFeature;
-import com.app.demo.merchant.domain.PaymentType;
+import com.app.demo.merchant.domain.model.FeatureRules;
+import com.app.demo.merchant.domain.model.FeatureState;
+import com.app.demo.merchant.domain.model.MerchantFeature;
+import com.app.demo.merchant.domain.model.PaymentType;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.experimental.UtilityClass;

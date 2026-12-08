@@ -1,7 +1,7 @@
 package com.app.demo.notification.api.dto;
 
 import com.app.demo.notification.application.ReadAllCommand;
-import com.app.demo.notification.domain.NotificationCategory;
+import com.app.demo.notification.domain.model.NotificationCategory;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;

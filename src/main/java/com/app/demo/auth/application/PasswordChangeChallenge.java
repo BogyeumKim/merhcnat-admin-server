@@ -1,6 +1,6 @@
 package com.app.demo.auth.application;
 
-import com.app.demo.user.domain.PasswordChangeReason;
+import com.app.demo.user.domain.model.PasswordChangeReason;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;

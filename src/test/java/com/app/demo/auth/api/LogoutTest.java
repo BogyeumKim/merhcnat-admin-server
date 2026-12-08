@@ -6,11 +6,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.app.demo.auth.domain.AccessToken;
-import com.app.demo.auth.domain.Session;
-import com.app.demo.auth.domain.SessionStore;
-import com.app.demo.auth.domain.TokenProvider;
-import com.app.demo.global.security.UserRole;
+import com.app.demo.auth.infrastructure.redis.SessionStore;
+import com.app.demo.auth.infrastructure.jwt.TokenProvider;
+import com.app.demo.auth.domain.model.AccessToken;
+import com.app.demo.auth.domain.model.Session;
+import com.app.demo.support.security.UserRole;
 import java.time.Duration;
 import java.time.Instant;
 import org.junit.jupiter.api.AfterEach;

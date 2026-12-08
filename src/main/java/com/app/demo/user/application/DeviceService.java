@@ -1,12 +1,12 @@
 package com.app.demo.user.application;
 
-import com.app.demo.global.exception.BusinessException;
-import com.app.demo.global.exception.ErrorCode;
-import com.app.demo.global.security.AuthUser;
-import com.app.demo.user.domain.UserInfo;
-import com.app.demo.user.domain.UserInfoRepository;
+import com.app.demo.support.exception.BusinessException;
+import com.app.demo.support.exception.ErrorCode;
+import com.app.demo.support.security.AuthUser;
+import com.app.demo.user.domain.exception.UserErrorCode;
+import com.app.demo.user.domain.model.UserInfo;
 import com.app.demo.user.domain.policy.DevicePolicy;
-import com.app.demo.user.exception.UserErrorCode;
+import com.app.demo.user.domain.repository.UserInfoRepository;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Objects;

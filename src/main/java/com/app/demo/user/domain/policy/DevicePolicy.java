@@ -1,9 +1,9 @@
 package com.app.demo.user.domain.policy;
 
-import com.app.demo.global.exception.ErrorCode;
-import com.app.demo.global.security.Sha256;
-import com.app.demo.user.domain.UserInfo;
-import com.app.demo.user.exception.UserErrorCode;
+import com.app.demo.support.exception.ErrorCode;
+import com.app.demo.support.security.Sha256;
+import com.app.demo.user.domain.exception.UserErrorCode;
+import com.app.demo.user.domain.model.UserInfo;
 import java.util.Optional;
 import lombok.experimental.UtilityClass;
 

@@ -1,7 +1,7 @@
 package com.app.demo.auth.application;
 
-import com.app.demo.auth.domain.OtpChannel;
-import com.app.demo.user.domain.DeviceState;
+import com.app.demo.auth.domain.model.OtpChannel;
+import com.app.demo.user.domain.model.DeviceState;
 import java.util.List;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;

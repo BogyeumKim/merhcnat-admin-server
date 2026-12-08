@@ -1,11 +1,12 @@
 package com.app.demo.auth.application;
 
-import com.app.demo.auth.config.BiometricProperties;
-import com.app.demo.auth.domain.BiometricChallenge;
-import com.app.demo.auth.domain.BiometricChallengeStore;
-import com.app.demo.auth.domain.BiometricKey;
-import com.app.demo.auth.domain.BiometricSigningClaims;
-import com.app.demo.auth.domain.BiometricPurpose;
+import com.app.demo.auth.infrastructure.biometric.BiometricProperties;
+
+import com.app.demo.auth.infrastructure.redis.BiometricChallengeStore;
+import com.app.demo.auth.domain.model.BiometricChallenge;
+import com.app.demo.auth.domain.model.BiometricKey;
+import com.app.demo.auth.domain.model.BiometricPurpose;
+import com.app.demo.auth.domain.model.BiometricSigningClaims;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;

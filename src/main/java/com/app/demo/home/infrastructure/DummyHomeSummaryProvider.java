@@ -1,7 +1,6 @@
 package com.app.demo.home.infrastructure;
 
-import com.app.demo.home.domain.HomeSummary;
-import com.app.demo.home.domain.HomeSummaryProvider;
+import com.app.demo.home.domain.model.HomeSummary;
 import java.time.Clock;
 import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;

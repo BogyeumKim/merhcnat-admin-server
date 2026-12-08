@@ -1,7 +1,6 @@
 package com.app.demo.notification.application;
 
-import com.app.demo.notification.config.NotificationProperties;
-import com.app.demo.notification.domain.NotificationRepository;
+import com.app.demo.notification.domain.repository.NotificationRepository;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;

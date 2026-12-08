@@ -1,10 +1,10 @@
 package com.app.demo.auth.application;
 
-import com.app.demo.auth.exception.AuthErrorCode;
-import com.app.demo.global.api.ErrorData;
-import com.app.demo.global.exception.BusinessException;
-import com.app.demo.user.domain.User;
-import com.app.demo.user.domain.UserRepository;
+import com.app.demo.auth.domain.exception.AuthErrorCode;
+import com.app.demo.support.api.ErrorData;
+import com.app.demo.support.exception.BusinessException;
+import com.app.demo.user.domain.model.User;
+import com.app.demo.user.domain.repository.UserRepository;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;

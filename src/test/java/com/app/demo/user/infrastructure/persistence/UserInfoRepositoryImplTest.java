@@ -3,10 +3,14 @@ package com.app.demo.user.infrastructure.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.app.demo.user.domain.DeviceInfo;
-import com.app.demo.user.domain.UserInfo;
-import com.app.demo.user.domain.UserInfoRepository;
-import com.app.demo.user.domain.UserInfoRepository.BiometricKeyRecord;
+import com.app.demo.user.domain.model.DeviceInfo;
+import com.app.demo.user.domain.model.UserInfo;
+import com.app.demo.user.domain.repository.UserInfoRepository.BiometricKeyRecord;
+import com.app.demo.user.domain.repository.UserInfoRepository;
+import com.app.demo.user.infrastructure.persistence.entity.UserEntity;
+import com.app.demo.user.infrastructure.persistence.entity.UserInfoEntity;
+import com.app.demo.user.infrastructure.persistence.mapper.UserInfoMapper;
+import com.app.demo.user.infrastructure.persistence.mapper.UserMapper;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

@@ -11,22 +11,22 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-import com.app.demo.auth.domain.BiometricKey;
-import com.app.demo.auth.domain.BiometricPurpose;
-import com.app.demo.auth.domain.BiometricTestKeys;
-import com.app.demo.auth.domain.StepUpPurpose;
-import com.app.demo.auth.infrastructure.NimbusBiometricSignatureVerifier;
-import com.app.demo.auth.exception.AuthErrorCode;
-import com.app.demo.global.exception.BusinessException;
-import com.app.demo.global.exception.ErrorCode;
-import com.app.demo.global.security.AuthUser;
-import com.app.demo.global.security.Sha256;
-import com.app.demo.user.domain.UseType;
-import com.app.demo.user.domain.User;
-import com.app.demo.user.domain.UserInfo;
-import com.app.demo.user.domain.UserInfoRepository;
-import com.app.demo.user.domain.UserInfoRepository.BiometricKeyRecord;
-import com.app.demo.user.exception.UserErrorCode;
+import com.app.demo.auth.domain.exception.AuthErrorCode;
+import com.app.demo.auth.domain.model.BiometricKey;
+import com.app.demo.auth.domain.model.BiometricPurpose;
+import com.app.demo.auth.domain.model.BiometricTestKeys;
+import com.app.demo.auth.domain.model.StepUpPurpose;
+import com.app.demo.auth.infrastructure.biometric.BiometricSignatureVerifier;
+import com.app.demo.support.exception.BusinessException;
+import com.app.demo.support.exception.ErrorCode;
+import com.app.demo.support.security.AuthUser;
+import com.app.demo.support.security.Sha256;
+import com.app.demo.user.domain.exception.UserErrorCode;
+import com.app.demo.user.domain.model.UseType;
+import com.app.demo.user.domain.model.User;
+import com.app.demo.user.domain.model.UserInfo;
+import com.app.demo.user.domain.repository.UserInfoRepository.BiometricKeyRecord;
+import com.app.demo.user.domain.repository.UserInfoRepository;
 import java.security.KeyPair;
 import java.time.Clock;
 import java.time.Instant;
@@ -50,11 +50,11 @@ class BiometricEnrollServiceTest {
 	private final Clock clock = Clock.fixed(Instant.parse("2026-12-02T00:00:00Z"), ZoneId.of("Asia/Seoul"));
 	private final UserInfoRepository infos = mock(UserInfoRepository.class);
 	private final BiometricChallengeService challenges =
-			new BiometricChallengeService(new InMemoryBiometricChallengeStore(), BiometricTestKeys.PROPS, clock);
+			new BiometricChallengeService(InMemoryBiometricChallengeStore.create(), BiometricTestKeys.PROPS, clock);
 	private final StepUpService stepUps = mock(StepUpService.class);
 	private final AccountLockService accountLock = mock(AccountLockService.class);
 	private final BiometricEnrollService service = new BiometricEnrollService(infos, challenges,
-			new NimbusBiometricSignatureVerifier(BiometricTestKeys.PROPS, clock), stepUps, accountLock, clock);
+			new BiometricSignatureVerifier(BiometricTestKeys.PROPS, clock), stepUps, accountLock, clock);
 
 	private final AuthUser auth = authUser("jti-1");
 	private final KeyPair pair = BiometricTestKeys.p256();

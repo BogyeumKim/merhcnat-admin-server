@@ -1,7 +1,7 @@
 package com.app.demo.appstatus.application;
 
-import com.app.demo.appstatus.domain.MaintenanceWindow;
-import com.app.demo.appstatus.domain.VersionRelease;
+import com.app.demo.appstatus.domain.model.MaintenanceWindow;
+import com.app.demo.appstatus.domain.model.VersionRelease;
 
 /** 점검·버전 입구(AppAccessFilter)의 판단 결과 */
 public sealed interface AccessDecision {

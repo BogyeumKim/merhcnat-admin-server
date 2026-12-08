@@ -1,7 +1,7 @@
 package com.app.demo.merchant.api.dto;
 
-import com.app.demo.merchant.domain.FeatureStateCounts;
-import com.app.demo.merchant.domain.MerchantFeature;
+import com.app.demo.merchant.domain.model.FeatureStateCounts;
+import com.app.demo.merchant.domain.model.MerchantFeature;
 import java.util.Map;
 import java.util.Objects;
 import lombok.AccessLevel;

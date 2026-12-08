@@ -1,8 +1,8 @@
 package com.app.demo.auth.application;
 
-import com.app.demo.auth.domain.ContactMasking;
-import com.app.demo.auth.domain.OtpChannel;
-import com.app.demo.user.domain.User;
+import com.app.demo.auth.domain.model.OtpChannel;
+import com.app.demo.auth.support.ContactMasking;
+import com.app.demo.user.domain.model.User;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Getter;

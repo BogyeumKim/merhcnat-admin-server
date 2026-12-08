@@ -3,21 +3,23 @@ package com.app.demo.auth.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willAnswer;
+import static org.mockito.Mockito.mock;
 
-import com.app.demo.auth.config.IntegrityProperties;
-import com.app.demo.auth.domain.IntegrityMode;
-import com.app.demo.auth.domain.IntegrityNonceStore;
-import com.app.demo.auth.domain.IntegrityProof;
-import com.app.demo.auth.domain.IntegrityVerdict;
-import com.app.demo.auth.exception.AuthErrorCode;
-import com.app.demo.global.exception.BusinessException;
-import com.app.demo.user.domain.DeviceInfo;
-import java.time.Duration;
+import com.app.demo.auth.infrastructure.redis.IntegrityNonceStore;
+import com.app.demo.auth.domain.exception.AuthErrorCode;
+import com.app.demo.auth.domain.model.IntegrityMode;
+import com.app.demo.auth.domain.model.IntegrityProof;
+import com.app.demo.auth.domain.model.IntegrityVerdict;
+import com.app.demo.support.exception.BusinessException;
+import com.app.demo.user.domain.model.DeviceInfo;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -26,7 +28,8 @@ class DeviceIntegrityServiceTest {
 	private static final DeviceInfo DEVICE = DeviceInfo.of("device-a", "ANDROID", null, null, null);
 	private static final DeviceInfo OTHER_DEVICE = DeviceInfo.of("device-b", "ANDROID", null, null, null);
 
-	private final FakeNonceStore store = new FakeNonceStore();
+	private final Map<String, String> nonces = new HashMap<>();
+	private final IntegrityNonceStore store = inMemoryStore(nonces);
 
 	@Test
 	@DisplayName("nonce 는 32바이트 base64url(43자)이고 설정한 유효시간을 돌려준다")
@@ -92,7 +95,7 @@ class DeviceIntegrityServiceTest {
 
 		service(IntegrityMode.OFF, IntegrityVerdict.FAILED).check(DEVICE, proof(nonce));
 
-		assertThat(store.values).containsKey(nonce);
+		assertThat(nonces).containsKey(nonce);
 	}
 
 	private DeviceIntegrityService service(IntegrityMode mode, IntegrityVerdict platformVerdict) {
@@ -108,20 +111,11 @@ class DeviceIntegrityServiceTest {
 				e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.DEVICE_INSECURE));
 	}
 
-	/** GETDEL 처럼 꺼내면서 지우는 메모리 저장소 */
-	private static final class FakeNonceStore implements IntegrityNonceStore {
-
-		private final Map<String, String> values = new HashMap<>();
-
-		@Override
-		public void save(String nonce, String deviceIdHash, Duration ttl) {
-			values.put(nonce, deviceIdHash);
-		}
-
-		@Override
-		public Optional<String> consume(String nonce) {
-			@Nullable String value = values.remove(nonce);
-			return Optional.ofNullable(value);
-		}
+	/** GETDEL 처럼 꺼내면서 지우는 저장소 mock */
+	private static IntegrityNonceStore inMemoryStore(Map<String, String> nonces) {
+		IntegrityNonceStore store = mock(IntegrityNonceStore.class);
+		willAnswer(call -> nonces.put(call.getArgument(0), call.getArgument(1))).given(store).save(anyString(), anyString(), any());
+		given(store.consume(anyString())).willAnswer(call -> Optional.ofNullable(nonces.remove(call.<String>getArgument(0))));
+		return store;
 	}
 }

@@ -1,10 +1,10 @@
 package com.app.demo.home.application;
 
-import com.app.demo.home.domain.HomeSummary;
-import com.app.demo.home.domain.HomeSummaryProvider;
+import com.app.demo.home.domain.model.HomeSummary;
+import com.app.demo.home.infrastructure.HomeSummaryProvider;
 import com.app.demo.notice.application.NoticeService;
-import com.app.demo.notice.domain.Notice;
-import com.app.demo.notice.domain.NoticeCategory;
+import com.app.demo.notice.domain.model.Notice;
+import com.app.demo.notice.domain.model.NoticeCategory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 

@@ -1,8 +1,8 @@
 package com.app.demo.home.api.dto;
 
 import com.app.demo.home.application.HomeOverview;
-import com.app.demo.home.domain.HomeSummary;
-import com.app.demo.notice.domain.Notice;
+import com.app.demo.home.domain.model.HomeSummary;
+import com.app.demo.notice.domain.model.Notice;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;

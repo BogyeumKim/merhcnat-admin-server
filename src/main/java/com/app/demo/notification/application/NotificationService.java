@@ -1,12 +1,11 @@
 package com.app.demo.notification.application;
 
-import com.app.demo.global.exception.BusinessException;
-import com.app.demo.notification.config.NotificationProperties;
-import com.app.demo.notification.domain.Notification;
-import com.app.demo.notification.domain.NotificationCursor;
-import com.app.demo.notification.domain.NotificationPage;
-import com.app.demo.notification.domain.NotificationRepository;
-import com.app.demo.notification.exception.NotificationErrorCode;
+import com.app.demo.notification.domain.exception.NotificationErrorCode;
+import com.app.demo.notification.domain.model.Notification;
+import com.app.demo.notification.domain.model.NotificationCursor;
+import com.app.demo.notification.domain.model.NotificationPage;
+import com.app.demo.notification.domain.repository.NotificationRepository;
+import com.app.demo.support.exception.BusinessException;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;

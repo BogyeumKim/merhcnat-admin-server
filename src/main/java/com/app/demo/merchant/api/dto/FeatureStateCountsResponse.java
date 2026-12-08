@@ -1,6 +1,6 @@
 package com.app.demo.merchant.api.dto;
 
-import com.app.demo.merchant.domain.FeatureStateCounts;
+import com.app.demo.merchant.domain.model.FeatureStateCounts;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;

@@ -1,8 +1,8 @@
 package com.app.demo.auth.application;
 
-import com.app.demo.auth.domain.ChallengeClaims;
-import com.app.demo.user.domain.User;
-import com.app.demo.user.domain.UserInfo;
+import com.app.demo.auth.domain.model.ChallengeClaims;
+import com.app.demo.user.domain.model.User;
+import com.app.demo.user.domain.model.UserInfo;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;

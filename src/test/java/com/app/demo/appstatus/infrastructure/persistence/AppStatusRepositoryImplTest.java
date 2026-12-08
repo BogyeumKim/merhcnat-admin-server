@@ -2,8 +2,10 @@ package com.app.demo.appstatus.infrastructure.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.app.demo.appstatus.domain.AppStatusRepository;
-import com.app.demo.appstatus.domain.MaintenanceWindow;
+import com.app.demo.appstatus.domain.model.MaintenanceWindow;
+import com.app.demo.appstatus.domain.repository.AppStatusRepository;
+import com.app.demo.appstatus.infrastructure.persistence.entity.AppMaintenanceEntity;
+import com.app.demo.appstatus.infrastructure.persistence.mapper.AppMaintenanceMapper;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;

@@ -2,8 +2,10 @@ package com.app.demo.user.infrastructure.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.app.demo.user.domain.PasswordHash;
-import com.app.demo.user.domain.UserRepository;
+import com.app.demo.user.domain.model.PasswordHash;
+import com.app.demo.user.domain.repository.UserRepository;
+import com.app.demo.user.infrastructure.persistence.entity.UserEntity;
+import com.app.demo.user.infrastructure.persistence.mapper.UserMapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import java.time.LocalDateTime;
 import org.jspecify.annotations.Nullable;

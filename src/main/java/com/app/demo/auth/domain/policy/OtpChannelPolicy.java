@@ -1,10 +1,10 @@
 package com.app.demo.auth.domain.policy;
 
-import com.app.demo.auth.domain.OtpChannel;
-import com.app.demo.auth.exception.AuthErrorCode;
-import com.app.demo.global.exception.ErrorCode;
-import com.app.demo.user.domain.LoginType;
-import com.app.demo.user.domain.User;
+import com.app.demo.auth.domain.exception.AuthErrorCode;
+import com.app.demo.auth.domain.model.OtpChannel;
+import com.app.demo.support.exception.ErrorCode;
+import com.app.demo.user.domain.model.LoginType;
+import com.app.demo.user.domain.model.User;
 import java.util.List;
 import java.util.Optional;
 import lombok.experimental.UtilityClass;

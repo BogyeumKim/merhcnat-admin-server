@@ -1,11 +1,11 @@
 package com.app.demo.auth.application;
 
-import com.app.demo.auth.domain.ChallengeClaims;
-import com.app.demo.user.domain.DeviceInfo;
-import com.app.demo.user.domain.PasswordHash;
-import com.app.demo.user.domain.UseType;
-import com.app.demo.user.domain.User;
-import com.app.demo.user.domain.UserInfo;
+import com.app.demo.auth.domain.model.ChallengeClaims;
+import com.app.demo.user.domain.model.DeviceInfo;
+import com.app.demo.user.domain.model.PasswordHash;
+import com.app.demo.user.domain.model.UseType;
+import com.app.demo.user.domain.model.User;
+import com.app.demo.user.domain.model.UserInfo;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;

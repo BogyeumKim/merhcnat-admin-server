@@ -2,10 +2,12 @@ package com.app.demo.appstatus.infrastructure.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.app.demo.appstatus.domain.AppPlatform;
-import com.app.demo.appstatus.domain.AppStatusRepository;
-import com.app.demo.appstatus.domain.AppVersion;
-import com.app.demo.appstatus.domain.VersionRelease;
+import com.app.demo.appstatus.domain.model.AppPlatform;
+import com.app.demo.appstatus.domain.model.AppVersion;
+import com.app.demo.appstatus.domain.model.VersionRelease;
+import com.app.demo.appstatus.domain.repository.AppStatusRepository;
+import com.app.demo.appstatus.infrastructure.persistence.entity.AppVersionEntity;
+import com.app.demo.appstatus.infrastructure.persistence.mapper.AppVersionMapper;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;

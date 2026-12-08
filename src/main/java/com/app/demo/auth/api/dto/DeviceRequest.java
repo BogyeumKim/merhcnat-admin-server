@@ -1,7 +1,7 @@
 package com.app.demo.auth.api.dto;
 
-import com.app.demo.auth.domain.IntegrityProof;
-import com.app.demo.user.domain.DeviceInfo;
+import com.app.demo.auth.domain.model.IntegrityProof;
+import com.app.demo.user.domain.model.DeviceInfo;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import java.util.Objects;

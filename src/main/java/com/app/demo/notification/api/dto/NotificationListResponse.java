@@ -1,9 +1,9 @@
 package com.app.demo.notification.api.dto;
 
-import com.app.demo.notification.domain.Notification;
-import com.app.demo.notification.domain.NotificationCursor;
-import com.app.demo.notification.domain.NotificationPage;
-import com.app.demo.notification.domain.NotificationTarget;
+import com.app.demo.notification.domain.model.Notification;
+import com.app.demo.notification.domain.model.NotificationCursor;
+import com.app.demo.notification.domain.model.NotificationPage;
+import com.app.demo.notification.domain.model.NotificationTarget;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import java.time.LocalDateTime;
 import java.util.List;

@@ -1,9 +1,9 @@
 package com.app.demo.merchant.api.dto;
 
-import com.app.demo.merchant.domain.FeatureState;
-import com.app.demo.merchant.domain.MerchantFeature;
-import com.app.demo.merchant.domain.MerchantSearch;
-import com.app.demo.merchant.domain.MerchantStatus;
+import com.app.demo.merchant.domain.model.FeatureState;
+import com.app.demo.merchant.domain.model.MerchantFeature;
+import com.app.demo.merchant.domain.model.MerchantSearch;
+import com.app.demo.merchant.domain.model.MerchantStatus;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;

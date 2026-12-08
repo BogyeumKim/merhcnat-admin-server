@@ -1,17 +1,16 @@
 package com.app.demo.auth.application;
 
-import com.app.demo.auth.config.IntegrityProperties;
-import com.app.demo.auth.domain.DeviceIntegrityVerifier;
-import com.app.demo.auth.domain.IntegrityMode;
-import com.app.demo.auth.domain.IntegrityNonceStore;
-import com.app.demo.auth.domain.IntegrityProof;
-import com.app.demo.auth.domain.IntegrityVerdict;
+import com.app.demo.auth.infrastructure.redis.IntegrityNonceStore;
+import com.app.demo.auth.domain.model.IntegrityMode;
+import com.app.demo.auth.domain.model.IntegrityProof;
+import com.app.demo.auth.domain.model.IntegrityVerdict;
 import com.app.demo.auth.domain.policy.IntegrityPolicy;
-import com.app.demo.global.exception.BusinessException;
-import com.app.demo.global.exception.ErrorCode;
-import com.app.demo.global.security.AuthAuditContext;
-import com.app.demo.global.security.Sha256;
-import com.app.demo.user.domain.DeviceInfo;
+import com.app.demo.auth.infrastructure.integrity.DeviceIntegrityVerifier;
+import com.app.demo.support.exception.BusinessException;
+import com.app.demo.support.exception.ErrorCode;
+import com.app.demo.support.security.AuthAuditContext;
+import com.app.demo.support.security.Sha256;
+import com.app.demo.user.domain.model.DeviceInfo;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.Base64;

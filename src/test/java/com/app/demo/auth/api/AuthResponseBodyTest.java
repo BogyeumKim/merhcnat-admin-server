@@ -13,12 +13,12 @@ import com.app.demo.auth.application.LoginService;
 import com.app.demo.auth.application.LoginStep;
 import com.app.demo.auth.application.PasswordService;
 import com.app.demo.auth.application.SessionResult;
-import com.app.demo.auth.domain.AccessToken;
-import com.app.demo.auth.domain.Session;
-import com.app.demo.auth.domain.SessionStore;
-import com.app.demo.auth.domain.TokenProvider;
-import com.app.demo.global.security.AuthUser;
-import com.app.demo.user.domain.DeviceState;
+import com.app.demo.auth.infrastructure.redis.SessionStore;
+import com.app.demo.auth.infrastructure.jwt.TokenProvider;
+import com.app.demo.auth.domain.model.AccessToken;
+import com.app.demo.auth.domain.model.Session;
+import com.app.demo.support.security.AuthUser;
+import com.app.demo.user.domain.model.DeviceState;
 import java.time.Duration;
 import java.time.Instant;
 import org.junit.jupiter.api.AfterEach;
@@ -28,9 +28,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.context.ActiveProfiles;
 
 /** 토큰은 응답 헤더가 아니라 본문(accessToken)으로 내려간다. */
 @ActiveProfiles("local") // DB·Redis 접속 정보와 테스트용 비밀 값은 application-local.yaml 에 있다

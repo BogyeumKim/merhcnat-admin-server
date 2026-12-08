@@ -1,9 +1,9 @@
 package com.app.demo.auth.api.dto;
 
-import com.app.demo.auth.application.ChannelOption;
 import com.app.demo.auth.application.BiometricChallengeResult;
+import com.app.demo.auth.application.ChannelOption;
 import com.app.demo.auth.application.MfaChallenge;
-import com.app.demo.auth.domain.OtpChannel;
+import com.app.demo.auth.domain.model.OtpChannel;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import java.util.List;
 import lombok.AccessLevel;

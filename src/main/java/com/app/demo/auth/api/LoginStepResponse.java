@@ -8,7 +8,7 @@ import com.app.demo.auth.application.LoginStep;
 import com.app.demo.auth.application.MfaChallenge;
 import com.app.demo.auth.application.PasswordChangeChallenge;
 import com.app.demo.auth.application.SessionResult;
-import com.app.demo.global.security.AuthAuditContext;
+import com.app.demo.support.security.AuthAuditContext;
 import lombok.experimental.UtilityClass;
 
 /** 로그인 단계 결과를 200 응답으로 옮긴다. 완료면 세션, 아니면 다음 단계(MFA·비밀번호 변경) 안내다. */

@@ -1,21 +1,21 @@
 package com.app.demo.auth.application;
 
+import com.app.demo.auth.infrastructure.otp.OtpProperties;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 
-import com.app.demo.auth.config.AuthProperties;
-import com.app.demo.auth.config.OtpProperties;
-import com.app.demo.auth.domain.ChallengeClaims;
-import com.app.demo.auth.domain.TokenProvider;
-import com.app.demo.auth.exception.AuthErrorCode;
-import com.app.demo.global.exception.BusinessException;
-import com.app.demo.user.domain.DeviceInfo;
-import com.app.demo.user.domain.UseType;
-import com.app.demo.user.domain.User;
-import com.app.demo.user.domain.UserInfoRepository;
-import com.app.demo.user.domain.UserRepository;
+import com.app.demo.auth.infrastructure.jwt.TokenProvider;
+import com.app.demo.auth.domain.exception.AuthErrorCode;
+import com.app.demo.auth.domain.model.ChallengeClaims;
+import com.app.demo.support.exception.BusinessException;
+import com.app.demo.user.domain.model.DeviceInfo;
+import com.app.demo.user.domain.model.UseType;
+import com.app.demo.user.domain.model.User;
+import com.app.demo.user.domain.repository.UserInfoRepository;
+import com.app.demo.user.domain.repository.UserRepository;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;

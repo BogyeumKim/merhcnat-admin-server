@@ -1,9 +1,9 @@
 package com.app.demo.home.api;
 
-import com.app.demo.global.security.AuthUser;
 import com.app.demo.home.api.dto.HomeSummaryResponse;
 import com.app.demo.home.application.HomeOverview;
 import com.app.demo.home.application.HomeService;
+import com.app.demo.support.security.AuthUser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;

@@ -1,17 +1,18 @@
 package com.app.demo.auth.application;
 
-import com.app.demo.auth.config.OtpProperties;
-import com.app.demo.auth.domain.ContactMasking;
-import com.app.demo.auth.domain.OtpChannel;
-import com.app.demo.auth.domain.OtpHasher;
-import com.app.demo.auth.domain.OtpSender;
+import com.app.demo.auth.infrastructure.otp.OtpProperties;
+
+import com.app.demo.auth.infrastructure.otp.OtpHasher;
+import com.app.demo.auth.domain.exception.AuthErrorCode;
+import com.app.demo.auth.domain.model.OtpChannel;
 import com.app.demo.auth.domain.policy.OtpChannelPolicy;
-import com.app.demo.auth.exception.AuthErrorCode;
-import com.app.demo.global.exception.BusinessException;
-import com.app.demo.global.exception.ErrorCode;
-import com.app.demo.user.domain.User;
-import com.app.demo.user.domain.UserInfo;
-import com.app.demo.user.domain.UserInfoRepository;
+import com.app.demo.auth.infrastructure.otp.OtpSender;
+import com.app.demo.auth.support.ContactMasking;
+import com.app.demo.support.exception.BusinessException;
+import com.app.demo.support.exception.ErrorCode;
+import com.app.demo.user.domain.model.User;
+import com.app.demo.user.domain.model.UserInfo;
+import com.app.demo.user.domain.repository.UserInfoRepository;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Objects;

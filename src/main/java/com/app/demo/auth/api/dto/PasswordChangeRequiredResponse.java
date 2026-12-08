@@ -1,7 +1,7 @@
 package com.app.demo.auth.api.dto;
 
 import com.app.demo.auth.application.PasswordChangeChallenge;
-import com.app.demo.user.domain.PasswordChangeReason;
+import com.app.demo.user.domain.model.PasswordChangeReason;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;

@@ -1,9 +1,9 @@
 package com.app.demo.appstatus.application;
 
-import com.app.demo.appstatus.domain.AppStatus;
-import com.app.demo.appstatus.domain.AppStatusRepository;
-import com.app.demo.appstatus.domain.MaintenanceWindow;
-import com.app.demo.appstatus.domain.VersionRelease;
+import com.app.demo.appstatus.domain.model.AppStatus;
+import com.app.demo.appstatus.domain.model.MaintenanceWindow;
+import com.app.demo.appstatus.domain.model.VersionRelease;
+import com.app.demo.appstatus.domain.repository.AppStatusRepository;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;

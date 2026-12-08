@@ -12,20 +12,20 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
-import com.app.demo.auth.config.AuthProperties;
-import com.app.demo.auth.domain.BiometricTestKeys;
-import com.app.demo.auth.exception.AuthErrorCode;
-import com.app.demo.global.exception.BusinessException;
-import com.app.demo.global.exception.ErrorCode;
-import com.app.demo.global.security.Sha256;
-import com.app.demo.user.domain.DeviceInfo;
-import com.app.demo.user.domain.DeviceState;
-import com.app.demo.user.domain.PasswordHash;
-import com.app.demo.user.domain.UseType;
-import com.app.demo.user.domain.User;
-import com.app.demo.user.domain.UserInfo;
-import com.app.demo.user.domain.UserInfoRepository;
-import com.app.demo.user.domain.UserRepository;
+import com.app.demo.auth.domain.exception.AuthErrorCode;
+import com.app.demo.auth.domain.model.BiometricTestKeys;
+import com.app.demo.auth.infrastructure.redis.BiometricChallengeStore;
+import com.app.demo.support.exception.BusinessException;
+import com.app.demo.support.exception.ErrorCode;
+import com.app.demo.support.security.Sha256;
+import com.app.demo.user.domain.model.DeviceInfo;
+import com.app.demo.user.domain.model.DeviceState;
+import com.app.demo.user.domain.model.PasswordHash;
+import com.app.demo.user.domain.model.UseType;
+import com.app.demo.user.domain.model.User;
+import com.app.demo.user.domain.model.UserInfo;
+import com.app.demo.user.domain.repository.UserInfoRepository;
+import com.app.demo.user.domain.repository.UserRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -55,7 +55,7 @@ class LoginServiceTest {
 	private final UserInfoRepository infos = mock(UserInfoRepository.class);
 	private final ChallengeService challenges = mock(ChallengeService.class);
 	private final DeviceIntegrityService integrity = mock(DeviceIntegrityService.class);
-	private final InMemoryBiometricChallengeStore biometricStore = new InMemoryBiometricChallengeStore();
+	private final BiometricChallengeStore biometricStore = InMemoryBiometricChallengeStore.create();
 	private final BiometricChallengeService biometricChallenges =
 			new BiometricChallengeService(biometricStore, BiometricTestKeys.PROPS, clock);
 	private final AccountLockService accountLock =

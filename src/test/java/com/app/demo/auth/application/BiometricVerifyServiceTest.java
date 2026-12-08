@@ -12,23 +12,22 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
-import com.app.demo.auth.config.AuthProperties;
-import com.app.demo.auth.domain.BiometricKey;
-import com.app.demo.auth.domain.BiometricPurpose;
-import com.app.demo.auth.domain.BiometricTestKeys;
-import com.app.demo.auth.domain.ChallengeClaims;
-import com.app.demo.auth.exception.AuthErrorCode;
-import com.app.demo.auth.infrastructure.NimbusBiometricSignatureVerifier;
-import com.app.demo.global.exception.BusinessException;
-import com.app.demo.global.exception.ErrorCode;
-import com.app.demo.global.security.Sha256;
-import com.app.demo.user.domain.DeviceInfo;
-import com.app.demo.user.domain.PasswordChangeReason;
-import com.app.demo.user.domain.UseType;
-import com.app.demo.user.domain.User;
-import com.app.demo.user.domain.UserInfo;
-import com.app.demo.user.domain.UserInfoRepository;
-import com.app.demo.user.domain.UserRepository;
+import com.app.demo.auth.domain.exception.AuthErrorCode;
+import com.app.demo.auth.domain.model.BiometricKey;
+import com.app.demo.auth.domain.model.BiometricPurpose;
+import com.app.demo.auth.domain.model.BiometricTestKeys;
+import com.app.demo.auth.domain.model.ChallengeClaims;
+import com.app.demo.auth.infrastructure.biometric.BiometricSignatureVerifier;
+import com.app.demo.support.exception.BusinessException;
+import com.app.demo.support.exception.ErrorCode;
+import com.app.demo.support.security.Sha256;
+import com.app.demo.user.domain.model.DeviceInfo;
+import com.app.demo.user.domain.model.PasswordChangeReason;
+import com.app.demo.user.domain.model.UseType;
+import com.app.demo.user.domain.model.User;
+import com.app.demo.user.domain.model.UserInfo;
+import com.app.demo.user.domain.repository.UserInfoRepository;
+import com.app.demo.user.domain.repository.UserRepository;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import java.security.KeyPair;
@@ -64,10 +63,10 @@ class BiometricVerifyServiceTest {
 	private final ChallengeService challenges = mock(ChallengeService.class);
 	private final LoginCompletion completion = mock(LoginCompletion.class);
 	private final BiometricChallengeService biometricChallenges =
-			new BiometricChallengeService(new InMemoryBiometricChallengeStore(), BiometricTestKeys.PROPS, clock);
+			new BiometricChallengeService(InMemoryBiometricChallengeStore.create(), BiometricTestKeys.PROPS, clock);
 	private final AccountLockService accountLock = new AccountLockService(users, infos, sessions, authProps, clock);
 	private final BiometricVerifyService service = new BiometricVerifyService(infos, accountLock, challenges, biometricChallenges,
-			new NimbusBiometricSignatureVerifier(BiometricTestKeys.PROPS, clock), completion, new PasswordChangePolicy(authProps, clock), clock);
+			new BiometricSignatureVerifier(BiometricTestKeys.PROPS, clock), completion, new PasswordChangePolicy(authProps, clock), clock);
 
 	private final KeyPair pair = BiometricTestKeys.p256();
 	private final LoginStep.Completed completed = new LoginStep.Completed(SessionResult.with().userId(USER_ID).create(), "access");

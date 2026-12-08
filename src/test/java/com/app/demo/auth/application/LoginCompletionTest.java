@@ -13,18 +13,17 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import com.app.demo.auth.api.dto.AuthSessionResponse;
-import com.app.demo.auth.config.AuthProperties;
-import com.app.demo.auth.domain.AccessToken;
-import com.app.demo.auth.domain.TokenProvider;
-import com.app.demo.auth.exception.AuthErrorCode;
-import com.app.demo.global.exception.BusinessException;
-import com.app.demo.global.security.Sha256;
-import com.app.demo.user.domain.DeviceInfo;
-import com.app.demo.user.domain.DeviceState;
-import com.app.demo.user.domain.UseType;
-import com.app.demo.user.domain.User;
-import com.app.demo.user.domain.UserInfo;
-import com.app.demo.user.domain.UserInfoRepository;
+import com.app.demo.auth.infrastructure.jwt.TokenProvider;
+import com.app.demo.auth.domain.exception.AuthErrorCode;
+import com.app.demo.auth.domain.model.AccessToken;
+import com.app.demo.support.exception.BusinessException;
+import com.app.demo.support.security.Sha256;
+import com.app.demo.user.domain.model.DeviceInfo;
+import com.app.demo.user.domain.model.DeviceState;
+import com.app.demo.user.domain.model.UseType;
+import com.app.demo.user.domain.model.User;
+import com.app.demo.user.domain.model.UserInfo;
+import com.app.demo.user.domain.repository.UserInfoRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -37,11 +36,11 @@ import org.mockito.InOrder;
 import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.dao.PessimisticLockingFailureException;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.SimpleTransactionStatus;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** 로그인 완료: DB 기록(한 트랜잭션) → 토큰 발급 → 세션 교체. 완료(OTP·생체·비밀번호 변경)마다 새 기기 비밀키를 발급한다. */
 class LoginCompletionTest {

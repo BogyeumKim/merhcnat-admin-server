@@ -1,11 +1,13 @@
 package com.app.demo.notification.infrastructure.persistence;
 
-import com.app.demo.notification.domain.Notification;
-import com.app.demo.notification.domain.NotificationCategory;
-import com.app.demo.notification.domain.NotificationCursor;
-import com.app.demo.notification.domain.NotificationRepository;
-import com.app.demo.notification.domain.NotificationTarget;
-import com.app.demo.notification.domain.NotificationTargetType;
+import com.app.demo.notification.domain.model.Notification;
+import com.app.demo.notification.domain.model.NotificationCategory;
+import com.app.demo.notification.domain.model.NotificationCursor;
+import com.app.demo.notification.domain.model.NotificationTarget;
+import com.app.demo.notification.domain.model.NotificationTargetType;
+import com.app.demo.notification.domain.repository.NotificationRepository;
+import com.app.demo.notification.infrastructure.persistence.entity.NotificationEntity;
+import com.app.demo.notification.infrastructure.persistence.mapper.NotificationMapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;

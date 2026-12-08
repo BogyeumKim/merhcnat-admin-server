@@ -1,6 +1,5 @@
 package com.app.demo.merchant.api;
 
-import com.app.demo.global.security.AuthUser;
 import com.app.demo.merchant.api.dto.MerchantFeaturesResponse;
 import com.app.demo.merchant.api.dto.MerchantListResponse;
 import com.app.demo.merchant.api.dto.MerchantSearchRequest;
@@ -8,8 +7,9 @@ import com.app.demo.merchant.api.dto.MerchantSummaryResponse;
 import com.app.demo.merchant.application.MerchantListResult;
 import com.app.demo.merchant.application.MerchantService;
 import com.app.demo.merchant.application.MerchantView;
-import com.app.demo.merchant.domain.MerchantSearch;
-import com.app.demo.merchant.domain.MerchantSummary;
+import com.app.demo.merchant.domain.model.MerchantSearch;
+import com.app.demo.merchant.domain.model.MerchantSummary;
+import com.app.demo.support.security.AuthUser;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

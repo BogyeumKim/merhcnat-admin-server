@@ -4,10 +4,10 @@ import static com.app.demo.notice.NoticeTestTable.insert;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.app.demo.notice.NoticeTestTable;
-import com.app.demo.notice.domain.Notice;
-import com.app.demo.notice.domain.NoticeCategory;
-import com.app.demo.notice.domain.NoticeCursor;
-import com.app.demo.notice.domain.NoticeRepository;
+import com.app.demo.notice.domain.model.Notice;
+import com.app.demo.notice.domain.model.NoticeCategory;
+import com.app.demo.notice.domain.model.NoticeCursor;
+import com.app.demo.notice.domain.repository.NoticeRepository;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;

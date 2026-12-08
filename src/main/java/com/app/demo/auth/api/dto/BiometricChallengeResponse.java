@@ -1,7 +1,7 @@
 package com.app.demo.auth.api.dto;
 
 import com.app.demo.auth.application.BiometricChallengeResult;
-import com.app.demo.auth.domain.BiometricSigningClaims;
+import com.app.demo.auth.domain.model.BiometricSigningClaims;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;

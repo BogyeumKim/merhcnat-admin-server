@@ -1,5 +1,7 @@
 package com.app.demo.auth.application;
 
+import com.app.demo.auth.infrastructure.otp.OtpProperties;
+
 import static com.app.demo.auth.application.OtpServiceFixture.CLOCK;
 import static com.app.demo.auth.application.OtpServiceFixture.USER_ID;
 import static com.app.demo.auth.application.OtpServiceFixture.challenge;
@@ -15,15 +17,14 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-import com.app.demo.auth.config.OtpProperties;
-import com.app.demo.auth.domain.OtpChannel;
-import com.app.demo.auth.domain.OtpHasher;
-import com.app.demo.auth.domain.OtpSender;
-import com.app.demo.auth.exception.AuthErrorCode;
-import com.app.demo.global.exception.BusinessException;
-import com.app.demo.global.exception.ErrorCode;
-import com.app.demo.user.domain.User;
-import com.app.demo.user.domain.UserInfoRepository;
+import com.app.demo.auth.infrastructure.otp.OtpHasher;
+import com.app.demo.auth.domain.exception.AuthErrorCode;
+import com.app.demo.auth.domain.model.OtpChannel;
+import com.app.demo.auth.infrastructure.otp.OtpSender;
+import com.app.demo.support.exception.BusinessException;
+import com.app.demo.support.exception.ErrorCode;
+import com.app.demo.user.domain.model.User;
+import com.app.demo.user.domain.repository.UserInfoRepository;
 import java.util.Optional;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.DisplayName;

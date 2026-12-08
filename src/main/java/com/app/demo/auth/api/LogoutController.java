@@ -2,7 +2,7 @@ package com.app.demo.auth.api;
 
 import com.app.demo.auth.api.dto.LogoutResponse;
 import com.app.demo.auth.application.SessionService;
-import com.app.demo.global.security.AuthUser;
+import com.app.demo.support.security.AuthUser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;

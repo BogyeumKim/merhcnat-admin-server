@@ -1,6 +1,6 @@
 package com.app.demo.auth.api.dto;
 
-import com.app.demo.auth.domain.IntegrityProof;
+import com.app.demo.auth.domain.model.IntegrityProof;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.AccessLevel;

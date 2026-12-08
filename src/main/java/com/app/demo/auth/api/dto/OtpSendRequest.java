@@ -1,7 +1,7 @@
 package com.app.demo.auth.api.dto;
 
 import com.app.demo.auth.application.OtpSendCommand;
-import com.app.demo.auth.domain.OtpChannel;
+import com.app.demo.auth.domain.model.OtpChannel;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.AccessLevel;

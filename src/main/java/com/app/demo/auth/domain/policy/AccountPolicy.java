@@ -1,9 +1,9 @@
 package com.app.demo.auth.domain.policy;
 
-import com.app.demo.auth.exception.AuthErrorCode;
-import com.app.demo.global.exception.ErrorCode;
-import com.app.demo.global.security.UserRole;
-import com.app.demo.user.domain.User;
+import com.app.demo.auth.domain.exception.AuthErrorCode;
+import com.app.demo.support.exception.ErrorCode;
+import com.app.demo.support.security.UserRole;
+import com.app.demo.user.domain.model.User;
 import java.util.Optional;
 import lombok.experimental.UtilityClass;
 

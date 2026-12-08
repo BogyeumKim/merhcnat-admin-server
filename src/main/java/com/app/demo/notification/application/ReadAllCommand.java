@@ -1,6 +1,6 @@
 package com.app.demo.notification.application;
 
-import com.app.demo.notification.domain.NotificationCategory;
+import com.app.demo.notification.domain.model.NotificationCategory;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;

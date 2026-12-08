@@ -1,7 +1,7 @@
 package com.app.demo.auth.application;
 
-import com.app.demo.auth.domain.IntegrityProof;
-import com.app.demo.user.domain.DeviceInfo;
+import com.app.demo.auth.domain.model.IntegrityProof;
+import com.app.demo.user.domain.model.DeviceInfo;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;

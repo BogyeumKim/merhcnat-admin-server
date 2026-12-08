@@ -7,9 +7,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.app.demo.auth.domain.SessionStore;
-import com.app.demo.auth.domain.TokenProvider;
-import com.app.demo.global.security.UserRole;
+import com.app.demo.auth.infrastructure.redis.SessionStore;
+import com.app.demo.auth.infrastructure.jwt.TokenProvider;
+import com.app.demo.support.security.UserRole;
+import java.time.Instant;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,7 +20,6 @@ import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import java.time.Instant;
 
 /** 세션 저장소(Redis)에 접근할 수 없으면 로그아웃도 다른 인증 요청과 같게 503 SESSION_STORE_UNAVAILABLE 이다. */
 @ActiveProfiles("local")

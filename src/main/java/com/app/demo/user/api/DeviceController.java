@@ -1,6 +1,6 @@
 package com.app.demo.user.api;
 
-import com.app.demo.global.security.AuthUser;
+import com.app.demo.support.security.AuthUser;
 import com.app.demo.user.api.dto.DeviceUpdateRequest;
 import com.app.demo.user.api.dto.DeviceUpdatedResponse;
 import com.app.demo.user.application.DeviceService;

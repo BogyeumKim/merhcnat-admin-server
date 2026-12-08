@@ -1,7 +1,7 @@
 package com.app.demo.home.application;
 
-import com.app.demo.home.domain.HomeSummary;
-import com.app.demo.notice.domain.Notice;
+import com.app.demo.home.domain.model.HomeSummary;
+import com.app.demo.notice.domain.model.Notice;
 import org.jspecify.annotations.Nullable;
 
 /**

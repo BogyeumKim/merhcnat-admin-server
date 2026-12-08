@@ -1,11 +1,13 @@
 package com.app.demo.user.infrastructure.persistence;
 
-import com.app.demo.global.crypto.KmsCipher;
-import com.app.demo.user.domain.PasswordHash;
-import com.app.demo.user.domain.UseType;
-import com.app.demo.user.domain.User;
-import com.app.demo.user.domain.UserRepository;
-import com.app.demo.user.domain.UserScopeIds;
+import com.app.demo.support.crypto.KmsCipher;
+import com.app.demo.user.domain.model.PasswordHash;
+import com.app.demo.user.domain.model.UseType;
+import com.app.demo.user.domain.model.User;
+import com.app.demo.user.domain.model.UserScopeIds;
+import com.app.demo.user.domain.repository.UserRepository;
+import com.app.demo.user.infrastructure.persistence.entity.UserEntity;
+import com.app.demo.user.infrastructure.persistence.mapper.UserMapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import java.time.LocalDateTime;

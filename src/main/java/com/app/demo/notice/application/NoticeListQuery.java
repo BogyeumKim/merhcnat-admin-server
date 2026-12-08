@@ -1,7 +1,7 @@
 package com.app.demo.notice.application;
 
-import com.app.demo.notice.domain.NoticeCategory;
-import com.app.demo.notice.domain.NoticeCursor;
+import com.app.demo.notice.domain.model.NoticeCategory;
+import com.app.demo.notice.domain.model.NoticeCursor;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;

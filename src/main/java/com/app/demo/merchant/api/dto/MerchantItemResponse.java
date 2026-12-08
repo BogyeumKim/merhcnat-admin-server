@@ -1,7 +1,7 @@
 package com.app.demo.merchant.api.dto;
 
 import com.app.demo.merchant.application.MerchantView;
-import com.app.demo.merchant.domain.Merchant;
+import com.app.demo.merchant.domain.model.Merchant;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;

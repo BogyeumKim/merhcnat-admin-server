@@ -1,6 +1,6 @@
 package com.app.demo.auth.api.dto;
 
-import com.app.demo.auth.domain.AccessToken;
+import com.app.demo.auth.domain.model.AccessToken;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;

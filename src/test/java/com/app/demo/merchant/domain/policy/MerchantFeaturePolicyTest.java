@@ -2,12 +2,12 @@ package com.app.demo.merchant.domain.policy;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.app.demo.merchant.domain.FeatureRules;
-import com.app.demo.merchant.domain.FeatureState;
-import com.app.demo.merchant.domain.Merchant;
-import com.app.demo.merchant.domain.MerchantFeature;
-import com.app.demo.merchant.domain.MerchantStatus;
-import com.app.demo.merchant.domain.PaymentType;
+import com.app.demo.merchant.domain.model.FeatureRules;
+import com.app.demo.merchant.domain.model.FeatureState;
+import com.app.demo.merchant.domain.model.Merchant;
+import com.app.demo.merchant.domain.model.MerchantFeature;
+import com.app.demo.merchant.domain.model.MerchantStatus;
+import com.app.demo.merchant.domain.model.PaymentType;
 import java.util.EnumSet;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;

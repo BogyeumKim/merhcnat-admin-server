@@ -6,22 +6,18 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
 
 /**
- * 진입점. DDD 패키지 구조 (맥락별로 같은 4개 층을 둔다):
+ * 진입점. 기능별 패키지(DDD, 헥사고날 미사용 — CODING_GUIDE.md 2절):
  * <pre>
- * global/            공통: api(실패 응답 ErrorResponse) / exception / security(AuthUser) / config
- * auth/              인증: 로그인·OTP(MFA)·비밀번호
- * user/              사용자: 사용자·부가정보·등록 기기(푸시 토큰)
- * notice/            공지
- * home/              홈 요약
- * appstatus/         앱 점검 모드·최소 버전 정책 (모든 /api 요청 입구 필터)
+ * support/           여러 기능이 쓰는 범용 코드: api(실패 응답) · exception · security · logging · crypto · persistence · time · web
+ * auth/ user/ merchant/ notice/ notification/ home/ appstatus/   기능(맥락)
  *
- * 각 맥락 내부:
- *   api/             컨트롤러
- *   api/dto/         요청(Request)·응답(Response) DTO
- *   application/     유스케이스 서비스, Command/Result
- *   domain/          도메인 모델, 저장소·외부연동 인터페이스
- *   infrastructure/  인터페이스 구현 (persistence: MyBatis 엔티티·매퍼)
- *   config/          설정 프로퍼티·보안 설정 (필요한 맥락만)
+ * 각 기능 내부(쓰는 폴더만 둔다):
+ *   api/ · api/dto/             컨트롤러 · 요청·응답 DTO
+ *   application/                유스케이스 서비스, Command/Result, 설정 프로퍼티
+ *   domain/model · policy · repository · exception   모델·값·enum · 순수 판정 · 저장소 인터페이스 · ErrorCode
+ *   infrastructure/persistence/{entity,mapper}       DB(저장소 구현은 persistence 바로 아래)
+ *   infrastructure/&lt;자원&gt;/      DB 아닌 자원(redis·jwt·otp 등)
+ *   support/                    한 기능 안 여러 계층이 쓰는 코드
  * </pre>
  * 의존 방향: api → application → domain ← infrastructure
  *

@@ -1,15 +1,14 @@
 package com.app.demo.auth.application;
 
-import com.app.demo.auth.config.AuthProperties;
-import com.app.demo.auth.domain.AccessToken;
-import com.app.demo.auth.domain.BiometricKey;
-import com.app.demo.auth.domain.TokenProvider;
-import com.app.demo.global.security.Sha256;
-import com.app.demo.user.domain.DeviceInfo;
-import com.app.demo.user.domain.DeviceState;
-import com.app.demo.user.domain.User;
-import com.app.demo.user.domain.UserInfo;
-import com.app.demo.user.domain.UserInfoRepository;
+import com.app.demo.auth.infrastructure.jwt.TokenProvider;
+import com.app.demo.auth.domain.model.AccessToken;
+import com.app.demo.auth.domain.model.BiometricKey;
+import com.app.demo.support.security.Sha256;
+import com.app.demo.user.domain.model.DeviceInfo;
+import com.app.demo.user.domain.model.DeviceState;
+import com.app.demo.user.domain.model.User;
+import com.app.demo.user.domain.model.UserInfo;
+import com.app.demo.user.domain.repository.UserInfoRepository;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
