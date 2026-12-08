@@ -1,7 +1,16 @@
 package com.app.demo.merchant.domain.model;
 
 import java.util.List;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
 
 /** 가맹점 목록 한 페이지 + 조건에 맞는 전체 건수 */
-public record MerchantPage(List<Merchant> items, long totalCount) {
+@Getter
+@AllArgsConstructor(staticName = "of", access = AccessLevel.PUBLIC)
+public class MerchantPage {
+
+	private final List<Merchant> items;
+
+	private final long totalCount;
 }

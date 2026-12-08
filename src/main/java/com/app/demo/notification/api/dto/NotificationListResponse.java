@@ -27,9 +27,9 @@ public class NotificationListResponse {
 	private final boolean hasNext;
 
 	public static NotificationListResponse from(NotificationPage page) {
-		NotificationCursor next = page.nextCursor();
+		NotificationCursor next = page.getNextCursor();
 		return NotificationListResponse.with()
-				.items(page.items().stream().map(Item::from).toList())
+				.items(page.getItems().stream().map(Item::from).toList())
 				.nextCursor(next == null ? null : next.encode())
 				.hasNext(page.hasNext())
 				.create();
@@ -82,8 +82,8 @@ public class NotificationListResponse {
 
 		static Target from(NotificationTarget t) {
 			return Target.with()
-					.type(t.type().getKey())
-					.id(t.id())
+					.type(t.getType().getKey())
+					.id(t.getId())
 					.create();
 		}
 	}

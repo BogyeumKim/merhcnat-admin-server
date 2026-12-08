@@ -29,7 +29,7 @@ class UserInfoRepositoryImplTest {
 	private static final String USER_ID = "zz_otp_repo_test";
 	private static final String OTHER_USER_ID = "zz_otp_repo_test2";
 	private static final DeviceInfo BIO_DEVICE = DeviceInfo.of("zz-bio-device-1", "ANDROID", null, null, null);
-	private static final BiometricKeyRecord BIO_KEY = new BiometricKeyRecord("a".repeat(64), "pk", "ANDROID");
+	private static final BiometricKeyRecord BIO_KEY = BiometricKeyRecord.of("a".repeat(64), "pk", "ANDROID");
 	private static final LocalDateTime NOW = LocalDateTime.of(2026, 1, 1, 12, 0);
 
 	@Autowired
@@ -81,7 +81,7 @@ class UserInfoRepositoryImplTest {
 		UserEntity totp = userMapper.selectById(USER_ID);
 		totp.setLoginType(0);
 		userMapper.updateById(totp);
-		assertThat(infos.enrollBiometric(USER_ID, BIO_DEVICE.getDeviceId(), "secret-hash-1", BIO_KEY.keyId(), BIO_KEY, NOW)).isFalse();
+		assertThat(infos.enrollBiometric(USER_ID, BIO_DEVICE.getDeviceId(), "secret-hash-1", BIO_KEY.getKeyId(), BIO_KEY, NOW)).isFalse();
 	}
 
 	@Test
@@ -130,13 +130,13 @@ class UserInfoRepositoryImplTest {
 		infos.enrollBiometric(USER_ID, BIO_DEVICE.getDeviceId(), "secret-hash-1", null, BIO_KEY, NOW);
 		infos.clearBiometric(USER_ID);
 
-		BiometricKeyRecord newKey = new BiometricKeyRecord("b".repeat(64), "pk2", "ANDROID");
-		assertThat(infos.enrollBiometric(USER_ID, BIO_DEVICE.getDeviceId(), "secret-hash-1", BIO_KEY.keyId(), newKey, NOW)).isFalse();
+		BiometricKeyRecord newKey = BiometricKeyRecord.of("b".repeat(64), "pk2", "ANDROID");
+		assertThat(infos.enrollBiometric(USER_ID, BIO_DEVICE.getDeviceId(), "secret-hash-1", BIO_KEY.getKeyId(), newKey, NOW)).isFalse();
 		assertThat(infos.findOrCreate(USER_ID).hasBiometricKey()).isFalse();
 
 		assertThat(infos.enrollBiometric(USER_ID, BIO_DEVICE.getDeviceId(), "secret-hash-1", null, newKey, NOW)).isTrue();
-		assertThat(infos.enrollBiometric(USER_ID, BIO_DEVICE.getDeviceId(), "secret-hash-1", newKey.keyId(), BIO_KEY, NOW)).isTrue();
-		assertThat(infos.findOrCreate(USER_ID).getBioKeyId()).isEqualTo(BIO_KEY.keyId());
+		assertThat(infos.enrollBiometric(USER_ID, BIO_DEVICE.getDeviceId(), "secret-hash-1", newKey.getKeyId(), BIO_KEY, NOW)).isTrue();
+		assertThat(infos.findOrCreate(USER_ID).getBioKeyId()).isEqualTo(BIO_KEY.getKeyId());
 	}
 
 	@Test
@@ -147,11 +147,11 @@ class UserInfoRepositoryImplTest {
 		String deviceId = BIO_DEVICE.getDeviceId();
 
 		assertThat(infos.markBiometricUsed(USER_ID, deviceId, "secret-hash-1", "c".repeat(64), NOW)).isFalse();
-		assertThat(infos.markBiometricUsed(USER_ID, deviceId, "secret-hash-old", BIO_KEY.keyId(), NOW)).isFalse();
-		assertThat(infos.markBiometricUsed(USER_ID, deviceId, "secret-hash-1", BIO_KEY.keyId(), NOW)).isTrue();
+		assertThat(infos.markBiometricUsed(USER_ID, deviceId, "secret-hash-old", BIO_KEY.getKeyId(), NOW)).isFalse();
+		assertThat(infos.markBiometricUsed(USER_ID, deviceId, "secret-hash-1", BIO_KEY.getKeyId(), NOW)).isTrue();
 
 		infos.clearBiometric(USER_ID);
-		assertThat(infos.markBiometricUsed(USER_ID, deviceId, "secret-hash-1", BIO_KEY.keyId(), NOW)).isFalse();
+		assertThat(infos.markBiometricUsed(USER_ID, deviceId, "secret-hash-1", BIO_KEY.getKeyId(), NOW)).isFalse();
 	}
 
 	@Test

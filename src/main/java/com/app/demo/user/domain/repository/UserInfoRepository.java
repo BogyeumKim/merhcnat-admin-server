@@ -4,6 +4,10 @@ import com.app.demo.user.domain.model.DeviceInfo;
 import com.app.demo.user.domain.model.UserInfo;
 import java.time.LocalDateTime;
 import java.util.Optional;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
 import org.jspecify.annotations.Nullable;
 
 /** 사용자 부가정보(user_info) 저장소. 조건부 UPDATE 는 동시 요청 경합을 막고, 반영 여부를 boolean 으로 돌려준다. */
@@ -85,14 +89,17 @@ public interface UserInfoRepository {
 	 */
 	boolean markBiometricUsed(String userId, String deviceId, String deviceSecretHash, String keyId, LocalDateTime at);
 
-	/**
-	 * 저장할 생체 키 값.
-	 *
-	 * @param keyId     공개키(SPKI) SHA-256 hex
-	 * @param publicKey SPKI base64url
-	 * @param platform  IOS | ANDROID
-	 */
-	record BiometricKeyRecord(String keyId, String publicKey, String platform) {
+	/** 저장할 생체 키 값. */
+	@Getter
+	@EqualsAndHashCode
+	@AllArgsConstructor(staticName = "of", access = AccessLevel.PUBLIC)
+	final class BiometricKeyRecord {
+		/** 공개키(SPKI) SHA-256 hex */
+		private final String keyId;
+		/** SPKI base64url */
+		private final String publicKey;
+		/** IOS | ANDROID */
+		private final String platform;
 	}
 
 	/** 현재 등록 기기의 푸시 토큰 저장(같은 토큰이 다른 사용자에 남아 있으면 해제). 등록 기기가 아니면 false */

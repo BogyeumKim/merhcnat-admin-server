@@ -27,7 +27,7 @@ public class MerchantFeaturePolicy {
 
 	/** ex) (KEYIN 유형, sms_flg=0, use_flg=0, SMS_REQUEST) → AVAILABLE, (TERMINAL, SMS_REQUEST) → NOT_APPLICABLE */
 	public FeatureState stateOf(Merchant merchant, MerchantFeature feature, FeatureRules rules) {
-		Optional<PaymentType> type = PaymentType.fromCode(merchant.paymentType());
+		Optional<PaymentType> type = PaymentType.fromCode(merchant.getPaymentType());
 		if (type.isEmpty() || !rules.applicableTypes(feature).contains(type.get())) {
 			return FeatureState.NOT_APPLICABLE;
 		}

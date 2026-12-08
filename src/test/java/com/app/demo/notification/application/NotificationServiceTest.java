@@ -47,9 +47,9 @@ class NotificationServiceTest {
 
 		NotificationPage page = service.list("u", NotificationListQuery.with().size(2).create());
 
-		assertThat(page.items()).hasSize(2);
+		assertThat(page.getItems()).hasSize(2);
 		assertThat(page.hasNext()).isTrue();
-		assertThat(page.nextCursor()).isEqualTo(new NotificationCursor(NOW.minusMinutes(2), 2));
+		assertThat(page.getNextCursor()).isEqualTo(NotificationCursor.of(NOW.minusMinutes(2), 2));
 	}
 
 	@Test
@@ -59,9 +59,9 @@ class NotificationServiceTest {
 
 		NotificationPage page = service.list("u", NotificationListQuery.with().category(NotificationCategory.PAYMENT).size(2).create());
 
-		assertThat(page.items()).hasSize(2);
+		assertThat(page.getItems()).hasSize(2);
 		assertThat(page.hasNext()).isFalse();
-		assertThat(page.nextCursor()).isNull();
+		assertThat(page.getNextCursor()).isNull();
 	}
 
 	@Test

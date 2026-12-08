@@ -19,6 +19,8 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -45,13 +47,13 @@ class ChallengeService {
 
 	/** MFA 챌린지 발급. jti 는 같은 로그인 시도에 묶을 값(생체 챌린지 등)에 쓴다 */
 	IssuedMfa issueMfa(String userId, DeviceInfo device) {
-		String jti = newJti(userId, otpProps.challengeTtlSeconds());
-		String token = tokens.createMfaToken(userId, jti, device, otpProps.challengeMaxSeconds());
+		String jti = newJti(userId, otpProps.getChallengeTtlSeconds());
+		String token = tokens.createMfaToken(userId, jti, device, otpProps.getChallengeMaxSeconds());
 		return new IssuedMfa(token, jti);
 	}
 
 	PasswordChangeChallenge issuePasswordChange(String userId, DeviceInfo device, PasswordChangeReason reason) {
-		long ttlSeconds = authProps.passwordChangeChallengeSeconds();
+		long ttlSeconds = authProps.getPasswordChangeChallengeSeconds();
 		String jti = newJti(userId, ttlSeconds);
 		String token = tokens.createPasswordChangeToken(userId, jti, device, ttlSeconds);
 		return PasswordChangeChallenge.with()
@@ -117,6 +119,10 @@ class ChallengeService {
 	}
 
 	/** 발급한 MFA 챌린지 토큰과 그 jti */
-	record IssuedMfa(String token, String jti) {
+	@Getter
+	@AllArgsConstructor
+	static final class IssuedMfa {
+		private final String token;
+		private final String jti;
 	}
 }

@@ -58,7 +58,7 @@ public class OtpSendService {
 		int remainingSends = reserveSend(ch, now);
 		String code = codes.generate();
 		String codeHash = hasher.hash(user.getUserId(), code); // 평문은 저장하지 않고 해시만 저장
-		LocalDateTime expiresAt = now.plusSeconds(otpProps.ttlSeconds());
+		LocalDateTime expiresAt = now.plusSeconds(otpProps.getTtlSeconds());
 		infos.saveOtp(user.getUserId(), codeHash, channel.name(), expiresAt, now);
 		sender.send(channel, destination, code);
 		String maskedDestination = ContactMasking.mask(channel, destination);
@@ -75,12 +75,12 @@ public class OtpSendService {
 	private int reserveSend(Challenge ch, LocalDateTime now) {
 		String userId = ch.getUser().getUserId();
 		LocalDateTime challengeExpiry = extendedChallengeExpiry(ch, now);
-		boolean reserved = infos.reserveOtpSend(userId, ch.getClaims().getJti(), otpProps.maxSendsPerChallenge(), challengeExpiry);
+		boolean reserved = infos.reserveOtpSend(userId, ch.getClaims().getJti(), otpProps.getMaxSendsPerChallenge(), challengeExpiry);
 		UserInfo after = infos.find(userId).orElseThrow(() -> new BusinessException(AuthErrorCode.CHALLENGE_EXPIRED));
 		if (!reserved) {
 			throw sendRejection(after);
 		}
-		return after.remainingChallengeSends(otpProps.maxSendsPerChallenge());
+		return after.remainingChallengeSends(otpProps.getMaxSendsPerChallenge());
 	}
 
 	/**
@@ -88,7 +88,7 @@ public class OtpSendService {
 	 * 토큰의 절대 상한(로그인 + 15분)은 넘지 않는다.
 	 */
 	private LocalDateTime extendedChallengeExpiry(Challenge ch, LocalDateTime now) {
-		LocalDateTime wanted = now.plusSeconds(otpProps.ttlSeconds() + CHALLENGE_GRACE_SECONDS);
+		LocalDateTime wanted = now.plusSeconds(otpProps.getTtlSeconds() + CHALLENGE_GRACE_SECONDS);
 		LocalDateTime current = ch.getInfo().getMfaExpiresAt();
 		if (current != null && current.isAfter(wanted)) {
 			wanted = current;
@@ -99,7 +99,7 @@ public class OtpSendService {
 
 	/** 예약 실패 사유: 챌린지당 상한(400 OTP_SEND_LIMIT_EXCEEDED, data 없음) → 그 외는 챌린지가 바뀐 경우(401) */
 	private BusinessException sendRejection(UserInfo info) {
-		if (info.hasReachedChallengeSendLimit(otpProps.maxSendsPerChallenge())) {
+		if (info.hasReachedChallengeSendLimit(otpProps.getMaxSendsPerChallenge())) {
 			return new BusinessException(AuthErrorCode.OTP_SEND_LIMIT_EXCEEDED);
 		}
 		return new BusinessException(AuthErrorCode.CHALLENGE_EXPIRED);
@@ -109,8 +109,8 @@ public class OtpSendService {
 	private OtpSentResult sentResult(OtpChannel channel, int remainingSends, String maskedDestination) {
 		String maskedPhone = channel.usesPhone() ? maskedDestination : null;
 		return OtpSentResult.with()
-				.expiresInSeconds(otpProps.ttlSeconds())
-				.resendAfterSeconds(otpProps.resendHintSeconds())
+				.expiresInSeconds(otpProps.getTtlSeconds())
+				.resendAfterSeconds(otpProps.getResendHintSeconds())
 				.remainingSends(remainingSends)
 				.maskedDestination(maskedDestination)
 				.maskedPhone(maskedPhone)

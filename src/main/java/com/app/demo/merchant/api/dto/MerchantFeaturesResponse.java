@@ -27,13 +27,13 @@ public class MerchantFeaturesResponse {
 	private final FeaturesResponse features;
 
 	public static MerchantFeaturesResponse from(MerchantView view) {
-		Merchant merchant = view.merchant();
+		Merchant merchant = view.getMerchant();
 		return MerchantFeaturesResponse.with()
-				.merchantId(merchant.merchantId())
-				.merchantName(merchant.merchantName())
-				.status(view.status().getKey())
-				.paymentType(merchant.paymentType())
-				.features(FeaturesResponse.from(view.features()))
+				.merchantId(merchant.getMerchantId())
+				.merchantName(merchant.getMerchantName())
+				.status(view.getStatus().getKey())
+				.paymentType(merchant.getPaymentType())
+				.features(FeaturesResponse.from(view.getFeatures()))
 				.create();
 	}
 }

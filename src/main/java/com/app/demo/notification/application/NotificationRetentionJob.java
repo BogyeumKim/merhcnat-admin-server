@@ -23,8 +23,8 @@ public class NotificationRetentionJob {
 
 	@Scheduled(cron = "${notification.cleanup-cron}", zone = "${app.time-zone}")
 	public void purgeExpired() {
-		LocalDateTime before = LocalDateTime.now(clock).minusDays(properties.retentionDays());
-		int batchSize = properties.cleanupBatchSize();
+		LocalDateTime before = LocalDateTime.now(clock).minusDays(properties.getRetentionDays());
+		int batchSize = properties.getCleanupBatchSize();
 		long total = 0;
 		int deleted;
 		do {

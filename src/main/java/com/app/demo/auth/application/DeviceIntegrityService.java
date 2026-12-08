@@ -41,14 +41,14 @@ public class DeviceIntegrityService {
 	/** 이 기기에서만 한 번 쓸 수 있는 nonce 를 발급한다. */
 	public IntegrityNonce issueNonce(String deviceId) {
 		String nonce = newNonce();
-		long ttlSeconds = props.nonceTtlSeconds();
+		long ttlSeconds = props.getNonceTtlSeconds();
 		nonces.save(nonce, Sha256.hex(deviceId), Duration.ofSeconds(ttlSeconds));
 		return IntegrityNonce.of(nonce, ttlSeconds);
 	}
 
 	/** 로그인 맨 앞에서 호출한다. ENFORCE 이고 FAILED·MISSING 이면 400 DEVICE_INSECURE. */
 	public void check(DeviceInfo device, @Nullable IntegrityProof proof) {
-		IntegrityMode mode = props.mode();
+		IntegrityMode mode = props.getMode();
 		if (mode == IntegrityMode.OFF) {
 			return;
 		}

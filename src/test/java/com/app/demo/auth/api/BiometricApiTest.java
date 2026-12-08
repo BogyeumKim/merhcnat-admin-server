@@ -252,16 +252,24 @@ class BiometricApiTest {
 
 	/** 로그인 응답의 biometric.claims → 서명할 클레임 */
 	private static BiometricSigningClaims claims(String login) {
-		return new BiometricSigningClaims(JsonPath.read(login, "$.biometric.claims.nonce"), JsonPath.read(login, "$.biometric.claims.aud"),
-				JsonPath.read(login, "$.biometric.claims.azp"), JsonPath.read(login, "$.biometric.claims.purpose"),
-				JsonPath.read(login, "$.biometric.claims.dih"));
+		return BiometricSigningClaims.with()
+				.nonce(JsonPath.read(login, "$.biometric.claims.nonce"))
+				.aud(JsonPath.read(login, "$.biometric.claims.aud"))
+				.azp(JsonPath.read(login, "$.biometric.claims.azp"))
+				.purpose(JsonPath.read(login, "$.biometric.claims.purpose"))
+				.dih(JsonPath.read(login, "$.biometric.claims.dih"))
+				.create();
 	}
 
 	/** 등록 챌린지 응답(최상위 claims) → 서명할 클레임 */
 	private static BiometricSigningClaims rootClaims(String challengeResponse) {
-		return new BiometricSigningClaims(JsonPath.read(challengeResponse, "$.claims.nonce"), JsonPath.read(challengeResponse, "$.claims.aud"),
-				JsonPath.read(challengeResponse, "$.claims.azp"), JsonPath.read(challengeResponse, "$.claims.purpose"),
-				JsonPath.read(challengeResponse, "$.claims.dih"));
+		return BiometricSigningClaims.with()
+				.nonce(JsonPath.read(challengeResponse, "$.claims.nonce"))
+				.aud(JsonPath.read(challengeResponse, "$.claims.aud"))
+				.azp(JsonPath.read(challengeResponse, "$.claims.azp"))
+				.purpose(JsonPath.read(challengeResponse, "$.claims.purpose"))
+				.dih(JsonPath.read(challengeResponse, "$.claims.dih"))
+				.create();
 	}
 
 	/** 마지막 LOGIN 감사 줄과 BIO_VERIFY 감사 줄의 att 가 같은지(같은 로그인 시도) */

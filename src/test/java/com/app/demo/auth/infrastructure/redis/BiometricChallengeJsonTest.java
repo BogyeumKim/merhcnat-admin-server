@@ -27,15 +27,23 @@ class BiometricChallengeJsonTest {
 
 		BiometricChallenge challenge = jsonMapper.readValue(previous, BiometricChallenge.class);
 
-		assertThat(challenge.purpose()).isEqualTo(BiometricPurpose.ENROLL);
-		assertThat(challenge.enrolledKeyId()).isNull();
+		assertThat(challenge.getPurpose()).isEqualTo(BiometricPurpose.ENROLL);
+		assertThat(challenge.getEnrolledKeyId()).isNull();
 	}
 
 	@Test
 	@DisplayName("발급 때 키 ID 를 포함해 왕복한다")
 	void roundTrips() {
-		BiometricChallenge challenge = new BiometricChallenge("c1", BiometricPurpose.ENROLL, "h", "u", "j", 1, "key-id");
+		BiometricChallenge challenge = BiometricChallenge.with()
+				.challengeId("c1")
+				.purpose(BiometricPurpose.ENROLL)
+				.deviceIdHash("h")
+				.userId("u")
+				.sessionJti("j")
+				.issuedAt(1)
+				.enrolledKeyId("key-id")
+				.create();
 
-		assertThat(jsonMapper.readValue(jsonMapper.writeValueAsString(challenge), BiometricChallenge.class)).isEqualTo(challenge);
+		assertThat(jsonMapper.readValue(jsonMapper.writeValueAsString(challenge), BiometricChallenge.class)).usingRecursiveComparison().isEqualTo(challenge);
 	}
 }

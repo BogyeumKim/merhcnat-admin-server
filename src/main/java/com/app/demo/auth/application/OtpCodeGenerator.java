@@ -17,12 +17,12 @@ class OtpCodeGenerator {
 
 	/** 암호학적으로 안전한 난수로 otp.length 자리 숫자열 */
 	String generate() {
-		String fixed = otpProps.devFixedCode();
+		String fixed = otpProps.getDevFixedCode();
 		if (otpProps.hasDevFixedCode() && fixed != null) {
 			return fixed;
 		}
-		StringBuilder sb = new StringBuilder(otpProps.length());
-		for (int i = 0; i < otpProps.length(); i++) {
+		StringBuilder sb = new StringBuilder(otpProps.getLength());
+		for (int i = 0; i < otpProps.getLength(); i++) {
 			sb.append(RANDOM.nextInt(10));
 		}
 		return sb.toString();

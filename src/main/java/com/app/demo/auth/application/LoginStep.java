@@ -1,5 +1,8 @@
 package com.app.demo.auth.application;
 
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+
 /**
  * 로그인 단계 결과. 각 단계가 성공하면 HTTP 200 으로 내려가고, 응답의 step 으로 다음 단계를 구분한다.
  * <ul>
@@ -10,12 +13,22 @@ package com.app.demo.auth.application;
  */
 public sealed interface LoginStep {
 
-	record Completed(SessionResult session, String accessToken) implements LoginStep {
+	@Getter
+	@AllArgsConstructor
+	final class Completed implements LoginStep {
+		private final SessionResult session;
+		private final String accessToken;
 	}
 
-	record MfaRequired(MfaChallenge challenge) implements LoginStep {
+	@Getter
+	@AllArgsConstructor
+	final class MfaRequired implements LoginStep {
+		private final MfaChallenge challenge;
 	}
 
-	record PasswordChangeRequired(PasswordChangeChallenge challenge) implements LoginStep {
+	@Getter
+	@AllArgsConstructor
+	final class PasswordChangeRequired implements LoginStep {
+		private final PasswordChangeChallenge challenge;
 	}
 }

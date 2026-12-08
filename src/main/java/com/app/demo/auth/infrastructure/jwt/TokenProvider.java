@@ -23,6 +23,9 @@ import java.util.Optional;
 import java.util.UUID;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -75,9 +78,9 @@ public class TokenProvider {
 
 	public TokenProvider(JwtProperties props, Clock clock) {
 		this.clock = clock;
-		this.accessTokenTtl = Duration.ofMinutes(props.expirationMinutes());
-		this.accessKey = SigningKey.of(ACCESS_KID, props.secret());
-		this.challengeKey = SigningKey.of(CHALLENGE_KID, props.challengeSecret());
+		this.accessTokenTtl = Duration.ofMinutes(props.getExpirationMinutes());
+		this.accessKey = SigningKey.of(ACCESS_KID, props.getSecret());
+		this.challengeKey = SigningKey.of(CHALLENGE_KID, props.getChallengeSecret());
 		this.accessEncoder = encoder(accessKey);
 		this.challengeEncoder = encoder(challengeKey);
 		// 토큰 종류별 허용 키 묶음(kid → 키). 키 교체 시 이전 kid 를 여기에 남긴다
@@ -210,14 +213,14 @@ public class TokenProvider {
 	}
 
 	private static String sign(NimbusJwtEncoder encoder, SigningKey key, JwtClaimsSet claims) {
-		JwsHeader header = JwsHeader.with(key.macAlgorithm()).keyId(key.kid()).build();
+		JwsHeader header = JwsHeader.with(key.getMacAlgorithm()).keyId(key.getKid()).build();
 		return encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
 	}
 
 	/** 키 하나로만 서명하는 발급기(헤더의 kid·alg 로 이 키를 고른다) */
 	private static NimbusJwtEncoder encoder(SigningKey key) {
-		OctetSequenceKey jwk = new OctetSequenceKey.Builder(key.secret())
-				.keyID(key.kid())
+		OctetSequenceKey jwk = new OctetSequenceKey.Builder(key.getSecret())
+				.keyID(key.getKid())
 				.algorithm(key.jwsAlgorithm())
 				.build();
 		return new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(jwk)));
@@ -249,7 +252,7 @@ public class TokenProvider {
 		if (key == null || !key.jwsAlgorithm().equals(header.getAlgorithm())) {
 			return List.of();
 		}
-		return List.of(key.secret());
+		return List.of(key.getSecret());
 	}
 
 	/** 숫자 클레임(JSON 숫자는 Long 으로 읽힌다)을 Integer 로. 없거나 숫자가 아니면 null */
@@ -269,7 +272,12 @@ public class TokenProvider {
 	}
 
 	/** kid + HMAC 키 + 키 길이로 정한 알고리즘 */
-	private record SigningKey(String kid, SecretKey secret, MacAlgorithm macAlgorithm) {
+	@Getter
+	@AllArgsConstructor(access = AccessLevel.PRIVATE)
+	private static final class SigningKey {
+		private final String kid;
+		private final SecretKey secret;
+		private final MacAlgorithm macAlgorithm;
 
 		static SigningKey of(String kid, String secret) {
 			byte[] bytes = secret.getBytes(StandardCharsets.UTF_8);

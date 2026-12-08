@@ -40,10 +40,10 @@ public class HomeSummaryResponse {
 	private final @Nullable LatestNotice installmentNotice;
 
 	public static HomeSummaryResponse from(HomeOverview overview) {
-		HomeSummary s = overview.summary();
+		HomeSummary s = overview.getSummary();
 		String nextDepositDate = s.getNextDepositDate().toString();
-		LatestNotice latestNotice = LatestNotice.from(overview.latestNotice());
-		LatestNotice installmentNotice = LatestNotice.from(overview.installmentNotice());
+		LatestNotice latestNotice = LatestNotice.from(overview.getLatestNotice());
+		LatestNotice installmentNotice = LatestNotice.from(overview.getInstallmentNotice());
 		return HomeSummaryResponse.with()
 				.storeName(s.getStoreName())
 				.todaySales(s.getTodaySales())

@@ -13,6 +13,6 @@ public class TimeConfig {
 
 	@Bean
 	public Clock clock(AppProperties appProperties) {
-		return Clock.system(appProperties.timeZone());
+		return Clock.system(appProperties.getTimeZone());
 	}
 }

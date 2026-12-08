@@ -31,7 +31,7 @@ public class NotificationService {
 		boolean hasNext = rows.size() > query.getSize();
 		List<Notification> items = hasNext ? rows.subList(0, query.getSize()) : rows;
 		NotificationCursor nextCursor = hasNext ? items.getLast().cursor() : null;
-		return new NotificationPage(items, hasNext, nextCursor);
+		return NotificationPage.of(items, hasNext, nextCursor);
 	}
 
 	public long unreadCount(String userId) {
@@ -59,6 +59,6 @@ public class NotificationService {
 
 	/** 이 시각 이전 알림은 보관 기간이 지나 없는 알림으로 본다 */
 	private LocalDateTime retentionStart() {
-		return LocalDateTime.now(clock).minusDays(properties.retentionDays());
+		return LocalDateTime.now(clock).minusDays(properties.getRetentionDays());
 	}
 }

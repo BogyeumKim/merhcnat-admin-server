@@ -71,9 +71,9 @@ class LoginCompletionTest {
 	void verifiedIssuesNewDeviceSecret() {
 		LoginStep.Completed completed = completion.completeVerified(user, DEVICE);
 
-		String secret = completed.session().getDeviceSecret();
+		String secret = completed.getSession().getDeviceSecret();
 		assertThat(secret).isNotBlank();
-		assertThat(completed.session().getDeviceState()).isEqualTo(DeviceState.MATCH);
+		assertThat(completed.getSession().getDeviceState()).isEqualTo(DeviceState.MATCH);
 		InOrder order = inOrder(accountLock, infos, sessions);
 		order.verify(accountLock).clearFailCount(USER_ID);
 		order.verify(infos).registerDevice(USER_ID, DEVICE, Sha256.hex(secret));
@@ -89,8 +89,8 @@ class LoginCompletionTest {
 
 		LoginStep.Completed completed = completion.completeVerified(legacySms, DEVICE);
 
-		assertThat(completed.session().getLoginType()).isEqualTo(2);
-		assertThat(completed.session().getDeviceState()).isEqualTo(DeviceState.MATCH);
+		assertThat(completed.getSession().getLoginType()).isEqualTo(2);
+		assertThat(completed.getSession().getDeviceState()).isEqualTo(DeviceState.MATCH);
 	}
 
 	@Test
@@ -101,7 +101,7 @@ class LoginCompletionTest {
 
 		LoginStep.Completed completed = completion.completeVerified(user, DEVICE);
 
-		assertThat(completed.accessToken()).isEqualTo("access");
+		assertThat(completed.getAccessToken()).isEqualTo("access");
 		verify(accountLock, times(2)).clearFailCount(USER_ID); // 롤백된 첫 트랜잭션까지 처음부터 다시
 		assertThat(txManager.rollbacks).isEqualTo(1);
 		assertThat(txManager.commits).isEqualTo(1);
@@ -149,7 +149,7 @@ class LoginCompletionTest {
 
 		willThrow(new PessimisticLockingFailureException("deadlock")).willDoNothing()
 				.given(infos).registerDevice(eq(USER_ID), eq(DEVICE), any());
-		assertThat(completion.completeVerified(user, DEVICE).accessToken()).isEqualTo("access");
+		assertThat(completion.completeVerified(user, DEVICE).getAccessToken()).isEqualTo("access");
 	}
 
 	/** 커밋 횟수만 세는 테스트용 트랜잭션 매니저 */
@@ -182,17 +182,17 @@ class LoginCompletionTest {
 
 		LoginStep.Completed completed = completion.completeVerified(user, DEVICE);
 
-		assertThat(completed.session().isBiometricEnrolled()).isTrue();
-		assertThat(completed.session().getBiometricKeyId()).isEqualTo("9c0d71ab");
+		assertThat(completed.getSession().isBiometricEnrolled()).isTrue();
+		assertThat(completed.getSession().getBiometricKeyId()).isEqualTo("9c0d71ab");
 		InOrder order = inOrder(infos);
-		order.verify(infos).registerDevice(USER_ID, DEVICE, Sha256.hex(completed.session().getDeviceSecret()));
+		order.verify(infos).registerDevice(USER_ID, DEVICE, Sha256.hex(completed.getSession().getDeviceSecret()));
 		order.verify(infos).find(USER_ID);
 	}
 
 	@Test
 	@DisplayName("생체 키가 없으면 biometricEnrolled=false, biometricKeyId 는 null(응답에서 생략)")
 	void reportsNoBiometric() {
-		SessionResult session = completion.completeVerified(user, DEVICE).session();
+		SessionResult session = completion.completeVerified(user, DEVICE).getSession();
 
 		assertThat(session.isBiometricEnrolled()).isFalse();
 		assertThat(session.getBiometricKeyId()).isNull();

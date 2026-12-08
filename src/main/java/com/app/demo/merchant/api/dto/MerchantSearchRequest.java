@@ -57,12 +57,13 @@ public class MerchantSearchRequest {
 
 	public MerchantSearch toCommand() {
 		String trimmed = keyword == null || keyword.isBlank() ? null : keyword.trim();
-		return new MerchantSearch(
-				trimmed,
-				status == null ? null : MerchantStatus.fromKey(status).orElse(null),
-				feature == null ? null : MerchantFeature.fromKey(feature).orElse(null),
-				featureState == null ? null : FeatureState.fromKey(featureState).orElse(null),
-				page == null ? 0 : page,
-				size == null ? DEFAULT_SIZE : size);
+		return MerchantSearch.with()
+				.keyword(trimmed)
+				.status(status == null ? null : MerchantStatus.fromKey(status).orElse(null))
+				.feature(feature == null ? null : MerchantFeature.fromKey(feature).orElse(null))
+				.featureState(featureState == null ? null : FeatureState.fromKey(featureState).orElse(null))
+				.page(page == null ? 0 : page)
+				.size(size == null ? DEFAULT_SIZE : size)
+				.create();
 	}
 }

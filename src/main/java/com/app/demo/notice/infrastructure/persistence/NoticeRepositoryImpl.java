@@ -48,8 +48,8 @@ class NoticeRepositoryImpl implements NoticeRepository {
 		LambdaQueryWrapper<NoticeEntity> query = visible(now)
 				.eq(category != null, NoticeEntity::getCategory, category == null ? null : category.getKey());
 		if (after != null) {
-			query.and(w -> w.lt(NoticeEntity::getCreatedAt, after.createdAt())
-					.or(same -> same.eq(NoticeEntity::getCreatedAt, after.createdAt()).lt(NoticeEntity::getId, after.id())));
+			query.and(w -> w.lt(NoticeEntity::getCreatedAt, after.getCreatedAt())
+					.or(same -> same.eq(NoticeEntity::getCreatedAt, after.getCreatedAt()).lt(NoticeEntity::getId, after.getId())));
 		}
 		query.orderByDesc(NoticeEntity::getCreatedAt).orderByDesc(NoticeEntity::getId)
 				.last("LIMIT " + limit);

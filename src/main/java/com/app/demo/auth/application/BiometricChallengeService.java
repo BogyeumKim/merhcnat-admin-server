@@ -36,13 +36,20 @@ class BiometricChallengeService {
 	 */
 	BiometricChallengeResult issue(BiometricPurpose purpose, String deviceIdHash, String userId, String sessionJti,
 			@Nullable String enrolledKeyId) {
-		long ttlSeconds = props.challengeTtlSeconds();
-		BiometricChallenge challenge = new BiometricChallenge(newChallengeId(), purpose, deviceIdHash, userId, sessionJti,
-				clock.instant().getEpochSecond(), enrolledKeyId);
+		long ttlSeconds = props.getChallengeTtlSeconds();
+		BiometricChallenge challenge = BiometricChallenge.with()
+				.challengeId(newChallengeId())
+				.purpose(purpose)
+				.deviceIdHash(deviceIdHash)
+				.userId(userId)
+				.sessionJti(sessionJti)
+				.issuedAt(clock.instant().getEpochSecond())
+				.enrolledKeyId(enrolledKeyId)
+				.create();
 		store.save(challenge, Duration.ofSeconds(ttlSeconds));
 		String keyId = purpose == BiometricPurpose.LOGIN && enrolledKeyId != null ? BiometricKey.shortId(enrolledKeyId) : null;
 		return BiometricChallengeResult.with()
-				.challengeId(challenge.challengeId())
+				.challengeId(challenge.getChallengeId())
 				.claims(claimsOf(challenge))
 				.expiresInSeconds(ttlSeconds)
 				.keyId(keyId)
@@ -56,8 +63,13 @@ class BiometricChallengeService {
 
 	/** 이 챌린지로 앱이 서명해야 하는 클레임(발급 응답과 검증 기대값이 같은 곳에서 만들어진다) */
 	BiometricSigningClaims claimsOf(BiometricChallenge challenge) {
-		return new BiometricSigningClaims(challenge.challengeId(), props.audience(), props.authorizedParty(),
-				challenge.purpose().name(), challenge.deviceIdHash());
+		return BiometricSigningClaims.with()
+				.nonce(challenge.getChallengeId())
+				.aud(props.getAudience())
+				.azp(props.getAuthorizedParty())
+				.purpose(challenge.getPurpose().name())
+				.dih(challenge.getDeviceIdHash())
+				.create();
 	}
 
 	/** 256bit 난수 → base64url(패딩 없음) */

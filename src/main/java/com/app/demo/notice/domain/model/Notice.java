@@ -35,6 +35,6 @@ public class Notice {
 
 	/** 이 공지 다음(더 오래된) 공지부터 받는 목록 커서 */
 	public NoticeCursor cursor() {
-		return new NoticeCursor(createdAt, Long.parseLong(id));
+		return NoticeCursor.of(createdAt, Long.parseLong(id));
 	}
 }

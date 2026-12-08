@@ -64,11 +64,11 @@ public class BiometricChallengeResponse {
 
 		static Claims from(BiometricSigningClaims c) {
 			return Claims.with()
-					.nonce(c.nonce())
-					.aud(c.aud())
-					.azp(c.azp())
-					.purpose(c.purpose())
-					.dih(c.dih())
+					.nonce(c.getNonce())
+					.aud(c.getAud())
+					.azp(c.getAzp())
+					.purpose(c.getPurpose())
+					.dih(c.getDih())
 					.create();
 		}
 	}

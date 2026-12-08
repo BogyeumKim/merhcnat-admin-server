@@ -115,9 +115,9 @@ class LoginServiceTest {
 		LoginStep step = service.login(command("wrong-secret"));
 
 		assertThat(step).isInstanceOfSatisfying(LoginStep.MfaRequired.class, mfa -> {
-			assertThat(mfa.challenge().getChallengeToken()).isEqualTo("mfa-token");
-			assertThat(mfa.challenge().getDeviceState()).isEqualTo(DeviceState.MATCH);
-			assertThat(mfa.challenge().getBiometric()).isNull();
+			assertThat(mfa.getChallenge().getChallengeToken()).isEqualTo("mfa-token");
+			assertThat(mfa.getChallenge().getDeviceState()).isEqualTo(DeviceState.MATCH);
+			assertThat(mfa.getChallenge().getBiometric()).isNull();
 		});
 	}
 
@@ -128,7 +128,7 @@ class LoginServiceTest {
 		given(infos.findOrCreate(USER_ID)).willReturn(registeredInfo().create());
 
 		assertThat(service.login(command(DEVICE_SECRET))).isInstanceOfSatisfying(LoginStep.MfaRequired.class,
-				mfa -> assertThat(mfa.challenge().getBiometric()).isNull());
+				mfa -> assertThat(mfa.getChallenge().getBiometric()).isNull());
 	}
 
 	@Test
@@ -140,14 +140,14 @@ class LoginServiceTest {
 		LoginStep step = service.login(command(DEVICE_SECRET));
 
 		assertThat(step).isInstanceOfSatisfying(LoginStep.MfaRequired.class, mfa -> {
-			BiometricChallengeResult biometric = mfa.challenge().getBiometric();
+			BiometricChallengeResult biometric = mfa.getChallenge().getBiometric();
 			assertThat(biometric).isNotNull();
-			assertThat(biometric.getClaims().purpose()).isEqualTo("LOGIN");
-			assertThat(biometric.getClaims().dih()).isEqualTo(Sha256.hex(DEVICE_ID));
+			assertThat(biometric.getClaims().getPurpose()).isEqualTo("LOGIN");
+			assertThat(biometric.getClaims().getDih()).isEqualTo(Sha256.hex(DEVICE_ID));
 			assertThat(biometric.getKeyId()).isEqualTo(BIO_KEY_ID.substring(0, 8)); // 앱이 서명 전에 자기 키와 비교
 			assertThat(biometricStore.consume(biometric.getChallengeId())).hasValueSatisfying(stored -> {
-				assertThat(stored.userId()).isEqualTo(USER_ID);
-				assertThat(stored.sessionJti()).isEqualTo(MFA_JTI);
+				assertThat(stored.getUserId()).isEqualTo(USER_ID);
+				assertThat(stored.getSessionJti()).isEqualTo(MFA_JTI);
 			});
 		});
 	}
@@ -159,7 +159,7 @@ class LoginServiceTest {
 		given(infos.findOrCreate(USER_ID)).willReturn(enrolledInfo());
 
 		assertThat(service.login(command(DEVICE_SECRET))).isInstanceOfSatisfying(LoginStep.MfaRequired.class,
-				mfa -> assertThat(mfa.challenge().getBiometric()).isNull());
+				mfa -> assertThat(mfa.getChallenge().getBiometric()).isNull());
 	}
 
 	@Test

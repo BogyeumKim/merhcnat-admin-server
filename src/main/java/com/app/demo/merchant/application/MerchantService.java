@@ -36,9 +36,9 @@ public class MerchantService {
 	/** 가맹점(MID) 계정: 내 가맹점과 기능 상태. 범위 ID 가 없거나 가맹점이 없으면 400 MERCHANT_NOT_FOUND */
 	public MerchantView myMerchant(String userId) {
 		MerchantScope scope = scopes.scopeOf(userId)
-				.filter(s -> s.role() == UserRole.MID) // 범위 ID 가 곧 merchant_id 인 계정만
+				.filter(s -> s.getRole() == UserRole.MID) // 범위 ID 가 곧 merchant_id 인 계정만
 				.orElseThrow(MerchantService::notFound);
-		Merchant merchant = merchants.findInScope(scope, scope.scopeId()).orElseThrow(MerchantService::notFound);
+		Merchant merchant = merchants.findInScope(scope, scope.getScopeId()).orElseThrow(MerchantService::notFound);
 		return view(merchant, featureProps.toRules());
 	}
 
@@ -52,9 +52,14 @@ public class MerchantService {
 	public MerchantListResult search(String userId, MerchantSearch search) {
 		FeatureRules rules = featureProps.toRules();
 		Optional<MerchantScope> scope = scopes.scopeOf(userId);
-		MerchantPage page = scope.map(s -> merchants.search(s, search, rules)).orElseGet(() -> new MerchantPage(List.of(), 0));
-		List<MerchantView> items = page.items().stream().map(merchant -> view(merchant, rules)).toList();
-		return new MerchantListResult(items, search.page(), search.size(), page.totalCount());
+		MerchantPage page = scope.map(s -> merchants.search(s, search, rules)).orElseGet(() -> MerchantPage.of(List.of(), 0));
+		List<MerchantView> items = page.getItems().stream().map(merchant -> view(merchant, rules)).toList();
+		return MerchantListResult.with()
+				.items(items)
+				.page(search.getPage())
+				.size(search.getSize())
+				.totalCount(page.getTotalCount())
+				.create();
 	}
 
 	/**
@@ -71,7 +76,7 @@ public class MerchantService {
 	}
 
 	private static MerchantView view(Merchant merchant, FeatureRules rules) {
-		return new MerchantView(merchant, merchant.status(), MerchantFeaturePolicy.statesOf(merchant, rules));
+		return MerchantView.of(merchant, merchant.status(), MerchantFeaturePolicy.statesOf(merchant, rules));
 	}
 
 	private static MerchantSummary emptySummary() {
@@ -79,7 +84,7 @@ public class MerchantService {
 		for (MerchantFeature feature : MerchantFeature.values()) {
 			features.put(feature, FeatureStateCounts.ZERO);
 		}
-		return new MerchantSummary(0, 0, features);
+		return MerchantSummary.of(0, 0, features);
 	}
 
 	private static BusinessException notFound() {

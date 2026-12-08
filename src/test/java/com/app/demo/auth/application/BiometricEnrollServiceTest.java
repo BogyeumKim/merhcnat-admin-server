@@ -89,7 +89,7 @@ class BiometricEnrollServiceTest {
 		String expectedKeyId = BiometricKey.parse(BiometricTestKeys.publicKey(pair)).keyId();
 		assertThat(keyId).isEqualTo(expectedKeyId);
 		verify(infos).enrollBiometric(eq(USER_ID), eq(DEVICE_ID), eq(Sha256.hex(DEVICE_SECRET)), isNull(),
-				eq(new BiometricKeyRecord(expectedKeyId, BiometricTestKeys.publicKey(pair), "ANDROID")),
+				eq(BiometricKeyRecord.of(expectedKeyId, BiometricTestKeys.publicKey(pair), "ANDROID")),
 				eq(LocalDateTime.now(clock)));
 	}
 

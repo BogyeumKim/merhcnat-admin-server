@@ -30,6 +30,6 @@ public class Notification {
 
 	/** 다음 페이지 커서(이 알림 바로 뒤부터) */
 	public NotificationCursor cursor() {
-		return new NotificationCursor(createdAt, id);
+		return NotificationCursor.of(createdAt, id);
 	}
 }

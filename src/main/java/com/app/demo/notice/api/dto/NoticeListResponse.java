@@ -25,9 +25,9 @@ public class NoticeListResponse {
 	private final boolean hasNext;
 
 	public static NoticeListResponse from(NoticePage page) {
-		NoticeCursor next = page.nextCursor();
+		NoticeCursor next = page.getNextCursor();
 		return NoticeListResponse.with()
-				.items(page.items().stream().map(Item::from).toList())
+				.items(page.getItems().stream().map(Item::from).toList())
 				.nextCursor(next == null ? null : next.encode())
 				.hasNext(page.hasNext())
 				.create();

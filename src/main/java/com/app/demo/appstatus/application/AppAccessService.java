@@ -32,19 +32,19 @@ public class AppAccessService {
 			return new AccessDecision.UnderMaintenance(maintenance.get());
 		}
 		if (platformHeader == null && versionHeader == null) {
-			return new AccessDecision.Allowed();
+			return AccessDecision.Allowed.INSTANCE;
 		}
 		if (platformHeader == null || versionHeader == null) {
-			return new AccessDecision.InvalidClientHeaders();
+			return AccessDecision.InvalidClientHeaders.INSTANCE;
 		}
 		Optional<AppPlatform> platform = AppPlatform.parse(platformHeader);
 		Optional<AppVersion> version = AppVersion.parse(versionHeader);
 		if (platform.isEmpty() || version.isEmpty()) {
-			return new AccessDecision.InvalidClientHeaders();
+			return AccessDecision.InvalidClientHeaders.INSTANCE;
 		}
 		return status.requiredVersion(platform.get(), now)
 				.filter(required -> version.get().isLowerThan(required.getVersion()))
 				.<AccessDecision>map(AccessDecision.UpdateRequired::new)
-				.orElseGet(AccessDecision.Allowed::new);
+				.orElse(AccessDecision.Allowed.INSTANCE);
 	}
 }

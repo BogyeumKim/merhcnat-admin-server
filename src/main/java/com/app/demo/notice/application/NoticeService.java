@@ -38,7 +38,7 @@ public class NoticeService {
 		boolean hasNext = rows.size() > query.getSize();
 		List<Notice> items = hasNext ? rows.subList(0, query.getSize()) : rows;
 		NoticeCursor nextCursor = hasNext ? items.getLast().cursor() : null;
-		return new NoticePage(items, hasNext, nextCursor);
+		return NoticePage.of(items, hasNext, nextCursor);
 	}
 
 	/** 공지 상세. 없거나 비활성·노출 기간 밖·모르는 종류면 400 NOTICE_NOT_FOUND */

@@ -1,6 +1,9 @@
 package com.app.demo.merchant.domain.model;
 
 import com.app.demo.support.security.UserRole;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
 
 /**
  * 사용자가 볼 수 있는 가맹점 범위: 역할 + 범위 ID. 가맹점 조회는 모두 이 범위 조건을 붙인다.
@@ -17,5 +20,11 @@ import com.app.demo.support.security.UserRole;
  * </table>
  * 범위를 만들 수 없는 사용자(역할 없음·범위 ID 없음)는 이 객체가 없고, 조회 결과는 항상 비어 있다.
  */
-public record MerchantScope(UserRole role, String scopeId) {
+@Getter
+@AllArgsConstructor(staticName = "of", access = AccessLevel.PUBLIC)
+public class MerchantScope {
+
+	private final UserRole role;
+
+	private final String scopeId;
 }

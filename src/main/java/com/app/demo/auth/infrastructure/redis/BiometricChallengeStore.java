@@ -22,7 +22,7 @@ public class BiometricChallengeStore {
 	private final JsonMapper jsonMapper;
 
 	public void save(BiometricChallenge challenge, Duration ttl) {
-		redis.opsForValue().set(key(challenge.challengeId()), jsonMapper.writeValueAsString(challenge), ttl);
+		redis.opsForValue().set(key(challenge.getChallengeId()), jsonMapper.writeValueAsString(challenge), ttl);
 	}
 
 	/** 챌린지를 꺼내면서 지운다(원자적, 한 번만 성공). 없거나 만료됐으면 empty */

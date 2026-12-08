@@ -38,8 +38,8 @@ class NotificationRepositoryImpl implements NotificationRepository {
 		LambdaQueryWrapper<NotificationEntity> query = mine(userId, since)
 				.eq(category != null, NotificationEntity::getCategory, category == null ? null : category.getKey());
 		if (after != null) {
-			query.and(w -> w.lt(NotificationEntity::getCreatedAt, after.createdAt())
-					.or(same -> same.eq(NotificationEntity::getCreatedAt, after.createdAt()).lt(NotificationEntity::getId, after.id())));
+			query.and(w -> w.lt(NotificationEntity::getCreatedAt, after.getCreatedAt())
+					.or(same -> same.eq(NotificationEntity::getCreatedAt, after.getCreatedAt()).lt(NotificationEntity::getId, after.getId())));
 		}
 		query.orderByDesc(NotificationEntity::getCreatedAt).orderByDesc(NotificationEntity::getId)
 				.last("LIMIT " + limit);
@@ -54,7 +54,7 @@ class NotificationRepositoryImpl implements NotificationRepository {
 	@Override
 	public Optional<NotificationCursor> findPosition(String userId, long id, LocalDateTime since) {
 		NotificationEntity row = mapper.selectOne(mine(userId, since).eq(NotificationEntity::getId, id));
-		return Optional.ofNullable(row).map(r -> new NotificationCursor(r.getCreatedAt(), r.getId()));
+		return Optional.ofNullable(row).map(r -> NotificationCursor.of(r.getCreatedAt(), r.getId()));
 	}
 
 	@Override
@@ -72,8 +72,8 @@ class NotificationRepositoryImpl implements NotificationRepository {
 		LambdaUpdateWrapper<NotificationEntity> update = mineUpdate(userId, since)
 				.eq(category != null, NotificationEntity::getCategory, category == null ? null : category.getKey())
 				.isNull(NotificationEntity::getReadAt)
-				.and(w -> w.lt(NotificationEntity::getCreatedAt, upTo.createdAt())
-						.or(same -> same.eq(NotificationEntity::getCreatedAt, upTo.createdAt()).le(NotificationEntity::getId, upTo.id())))
+				.and(w -> w.lt(NotificationEntity::getCreatedAt, upTo.getCreatedAt())
+						.or(same -> same.eq(NotificationEntity::getCreatedAt, upTo.getCreatedAt()).le(NotificationEntity::getId, upTo.getId())))
 				.set(NotificationEntity::getReadAt, now);
 		return mapper.update(null, update);
 	}
@@ -119,7 +119,7 @@ class NotificationRepositoryImpl implements NotificationRepository {
 			return null;
 		}
 		return NotificationTargetType.fromKey(e.getTargetType())
-				.map(type -> new NotificationTarget(type, e.getTargetId()))
+				.map(type -> NotificationTarget.of(type, e.getTargetId()))
 				.orElse(null);
 	}
 }

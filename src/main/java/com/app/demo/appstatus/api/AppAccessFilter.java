@@ -53,14 +53,14 @@ public class AppAccessFilter extends OncePerRequestFilter {
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
 			throws ServletException, IOException {
-		boolean maintenanceApplies = path(request).startsWith(properties.maintenancePathPrefix());
+		boolean maintenanceApplies = path(request).startsWith(properties.getMaintenancePathPrefix());
 		String platformHeader = request.getHeader(PLATFORM_HEADER);
 		String versionHeader = request.getHeader(VERSION_HEADER);
 		AccessDecision decision = access.decide(maintenanceApplies, platformHeader, versionHeader);
 		switch (decision) {
 			case AccessDecision.Allowed _ -> chain.doFilter(request, response);
-			case AccessDecision.UnderMaintenance maintenance -> writeMaintenance(response, maintenance.window());
-			case AccessDecision.UpdateRequired update -> writeUpdateRequired(response, update.required());
+			case AccessDecision.UnderMaintenance maintenance -> writeMaintenance(response, maintenance.getWindow());
+			case AccessDecision.UpdateRequired update -> writeUpdateRequired(response, update.getRequired());
 			case AccessDecision.InvalidClientHeaders _ -> {
 				log.warn("[{}] {} - invalid app version headers", CommonErrorCode.INVALID_INPUT.getCode(), LogSafe.target(request));
 				writer.write(response, CommonErrorCode.INVALID_INPUT);

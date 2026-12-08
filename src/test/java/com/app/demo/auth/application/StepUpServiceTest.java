@@ -101,7 +101,7 @@ class StepUpServiceTest {
 		StepUpSentResult sent = service.send(oldLogin, send(OtpChannel.SMS));
 		assertThat(sent.getExpiresInSeconds()).isEqualTo(180);
 		assertThat(sent.getResendAfterSeconds()).isEqualTo(60);
-		assertThat(sessions.get(JTI).otpHash()).isEqualTo(CODE_HASH);
+		assertThat(sessions.get(JTI).getOtpHash()).isEqualTo(CODE_HASH);
 		verify(sender).send(eq(OtpChannel.SMS), anyString(), eq("000000"));
 
 		long ttl = service.verify(oldLogin, verifyCmd("000000"));
@@ -136,9 +136,9 @@ class StepUpServiceTest {
 		assertError(() -> service.verify(oldLogin, verifyCmd("000000")), AuthErrorCode.STEP_UP_EXPIRED);
 
 		long t = now.getEpochSecond();
-		store.save(JTI, new StepUpSession("other_user", t, t + 300, null, 0), Duration.ofMinutes(5));
+		store.save(JTI, stepUpSession("other_user", t, t + 300, null, 0), Duration.ofMinutes(5));
 		assertError(() -> service.send(oldLogin, send(OtpChannel.SMS)), AuthErrorCode.STEP_UP_EXPIRED);
-		store.save(JTI, new StepUpSession(USER_ID, t - 400, t, CODE_HASH, t + 100), Duration.ofSeconds(1));
+		store.save(JTI, stepUpSession(USER_ID, t - 400, t, CODE_HASH, t + 100), Duration.ofSeconds(1));
 		assertError(() -> service.verify(oldLogin, verifyCmd("000000")), AuthErrorCode.STEP_UP_EXPIRED);
 
 		service.start(oldLogin);
@@ -162,12 +162,12 @@ class StepUpServiceTest {
 	@DisplayName("발송하면 진행 시간을 (인증번호 만료 + 60초)로 늘리되 시작 + 900초를 넘지 않는다")
 	void extendsWithinCap() {
 		long t = now.getEpochSecond();
-		store.save(JTI, new StepUpSession(USER_ID, t - 800, t + 10, null, 0), Duration.ofSeconds(10));
+		store.save(JTI, stepUpSession(USER_ID, t - 800, t + 10, null, 0), Duration.ofSeconds(10));
 
 		service.send(oldLogin, send(OtpChannel.SMS));
 
-		assertThat(sessions.get(JTI).expiresAt()).isEqualTo(t + 100); // 시작 + 900
-		assertThat(sessions.get(JTI).otpExpiresAt()).isEqualTo(t + 180);
+		assertThat(sessions.get(JTI).getExpiresAt()).isEqualTo(t + 100); // 시작 + 900
+		assertThat(sessions.get(JTI).getOtpExpiresAt()).isEqualTo(t + 180);
 	}
 
 	@Test
@@ -235,5 +235,15 @@ class StepUpServiceTest {
 		given(store.consumeVerified(anyString(), any()))
 				.willAnswer(call -> call.getArgument(1) == verified.remove(call.<String>getArgument(0)));
 		return store;
+	}
+
+	private static StepUpSession stepUpSession(String userId, long startedAt, long expiresAt, @Nullable String otpHash, long otpExpiresAt) {
+		return StepUpSession.with()
+				.userId(userId)
+				.startedAt(startedAt)
+				.expiresAt(expiresAt)
+				.otpHash(otpHash)
+				.otpExpiresAt(otpExpiresAt)
+				.create();
 	}
 }

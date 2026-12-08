@@ -59,12 +59,12 @@ public class BiometricSignatureVerifier {
 	/** 서버 챌린지로 만든 기대값과 모두 같고, iat 는 서버 시각 ± 허용 오차 안, exp 는 있으면 서버 시각 - 허용 오차 이후 */
 	private boolean claimsMatch(JWTClaimsSet claims, BiometricSigningClaims expected) throws ParseException {
 		Instant now = clock.instant();
-		Duration skew = Duration.ofSeconds(props.clockSkewSeconds());
-		return expected.nonce().equals(claims.getStringClaim("nonce"))
-				&& List.of(expected.aud()).equals(claims.getAudience())
-				&& expected.azp().equals(claims.getStringClaim("azp"))
-				&& expected.purpose().equals(claims.getStringClaim("purpose"))
-				&& expected.dih().equals(claims.getStringClaim("dih"))
+		Duration skew = Duration.ofSeconds(props.getClockSkewSeconds());
+		return expected.getNonce().equals(claims.getStringClaim("nonce"))
+				&& List.of(expected.getAud()).equals(claims.getAudience())
+				&& expected.getAzp().equals(claims.getStringClaim("azp"))
+				&& expected.getPurpose().equals(claims.getStringClaim("purpose"))
+				&& expected.getDih().equals(claims.getStringClaim("dih"))
 				&& issuedNearNow(claims.getIssueTime(), now, skew)
 				&& notExpired(claims.getExpirationTime(), now, skew);
 	}

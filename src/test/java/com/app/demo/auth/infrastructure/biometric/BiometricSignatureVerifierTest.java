@@ -34,7 +34,13 @@ class BiometricSignatureVerifierTest {
 
 	private static final Instant NOW = Instant.parse("2026-12-02T00:00:00Z");
 	private static final BiometricSigningClaims EXPECTED =
-			new BiometricSigningClaims("nonce-1", "demo-api", "app.demo.merchant", "LOGIN", "device-hash");
+			BiometricSigningClaims.with()
+					.nonce("nonce-1")
+					.aud("demo-api")
+					.azp("app.demo.merchant")
+					.purpose("LOGIN")
+					.dih("device-hash")
+					.create();
 
 	private final BiometricSignatureVerifier verifier =
 			new BiometricSignatureVerifier(BiometricTestKeys.PROPS, Clock.fixed(NOW, ZoneId.of("Asia/Seoul")));

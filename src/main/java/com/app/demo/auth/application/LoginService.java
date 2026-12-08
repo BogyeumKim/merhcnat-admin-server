@@ -16,6 +16,8 @@ import com.app.demo.user.domain.repository.UserInfoRepository;
 import com.app.demo.user.domain.repository.UserRepository;
 import java.util.List;
 import java.util.Optional;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -79,7 +81,7 @@ public class LoginService {
 	private LoginStep.MfaRequired mfaRequired(User user, UserInfo info, LoginType type, DeviceInfo device, @Nullable String deviceSecret) {
 		List<OtpChannel> available = OtpChannel.availableFor(type, user);
 		ChallengeService.IssuedMfa mfa = challenges.issueMfa(user.getUserId(), device);
-		BiometricChallengeResult biometric = biometricOffer(user, info, type, device, deviceSecret, mfa.jti());
+		BiometricChallengeResult biometric = biometricOffer(user, info, type, device, deviceSecret, mfa.getJti());
 		DeviceNotice notice = deviceNotice(user.getUserId(), info, device);
 		List<ChannelOption> channels = channelOptions(available, user);
 		OtpChannel lastUsedChannel = lastUsedChannel(info, available);
@@ -87,13 +89,13 @@ public class LoginService {
 				.userId(user.getUserId())
 				.loginType(type.getCode())
 				.userType(user.getUserType())
-				.deviceState(notice.state())
+				.deviceState(notice.getState())
 				.channels(channels)
 				.lastUsedChannel(lastUsedChannel)
-				.challengeToken(mfa.token())
+				.challengeToken(mfa.getToken())
 				.biometric(biometric)
-				.registeredUserIdMasked(notice.registeredUserIdMasked())
-				.deviceRegisteredToOtherAccount(notice.registeredToOtherAccount())
+				.registeredUserIdMasked(notice.getRegisteredUserIdMasked())
+				.deviceRegisteredToOtherAccount(notice.getRegisteredToOtherAccount())
 				.create();
 		return new LoginStep.MfaRequired(challenge);
 	}
@@ -144,7 +146,12 @@ public class LoginService {
 	}
 
 	/** MFA 안내에 실을 기기 상태와 부가 표시(응답에서 null 은 제외된다) */
-	private record DeviceNotice(DeviceState state, @Nullable String registeredUserIdMasked, @Nullable Boolean registeredToOtherAccount) {
+	@Getter
+	@AllArgsConstructor
+	private static final class DeviceNotice {
+		private final DeviceState state;
+		private final @Nullable String registeredUserIdMasked;
+		private final @Nullable Boolean registeredToOtherAccount;
 
 		static DeviceNotice of(DeviceState state) {
 			return new DeviceNotice(state, null, null);

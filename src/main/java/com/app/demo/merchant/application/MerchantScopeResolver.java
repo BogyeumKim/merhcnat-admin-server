@@ -24,17 +24,17 @@ class MerchantScopeResolver {
 	}
 
 	private static Optional<MerchantScope> toScope(UserScopeIds ids) {
-		return UserRole.fromCode(ids.userType())
-				.flatMap(role -> nonBlank(scopeIdFor(role, ids)).map(id -> new MerchantScope(role, id)));
+		return UserRole.fromCode(ids.getUserType())
+				.flatMap(role -> nonBlank(scopeIdFor(role, ids)).map(id -> MerchantScope.of(role, id)));
 	}
 
 	/** 역할마다 쓰는 범위 ID 컬럼(VGRP 는 vid 에 group_vid.group_id 가 들어 있다) */
 	private static @Nullable String scopeIdFor(UserRole role, UserScopeIds ids) {
 		return switch (role) {
-			case CO_NO -> ids.cono();
-			case MID -> ids.mid();
-			case GID -> ids.gid();
-			case L3_VID, L2_VID, L1_VID, VGRP -> ids.vid();
+			case CO_NO -> ids.getCono();
+			case MID -> ids.getMid();
+			case GID -> ids.getGid();
+			case L3_VID, L2_VID, L1_VID, VGRP -> ids.getVid();
 		};
 	}
 

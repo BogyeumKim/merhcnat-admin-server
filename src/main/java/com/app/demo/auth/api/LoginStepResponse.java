@@ -5,9 +5,6 @@ import com.app.demo.auth.api.dto.AuthStepResponse;
 import com.app.demo.auth.api.dto.MfaChallengeResponse;
 import com.app.demo.auth.api.dto.PasswordChangeRequiredResponse;
 import com.app.demo.auth.application.LoginStep;
-import com.app.demo.auth.application.MfaChallenge;
-import com.app.demo.auth.application.PasswordChangeChallenge;
-import com.app.demo.auth.application.SessionResult;
 import com.app.demo.support.security.AuthAuditContext;
 import lombok.experimental.UtilityClass;
 
@@ -18,10 +15,10 @@ class LoginStepResponse {
 	/** ex) {@code MfaRequired} → {@code {step: MFA_REQUIRED, challengeToken: ...}} */
 	static AuthStepResponse from(LoginStep step) {
 		return switch (step) {
-			case LoginStep.Completed(SessionResult session, String accessToken) -> AuthSessionResponse.from(session, accessToken);
-			case LoginStep.MfaRequired(MfaChallenge challenge) -> nextStep(MfaChallengeResponse.from(challenge));
-			case LoginStep.PasswordChangeRequired(PasswordChangeChallenge challenge) ->
-					nextStep(PasswordChangeRequiredResponse.from(challenge));
+			case LoginStep.Completed completed -> AuthSessionResponse.from(completed.getSession(), completed.getAccessToken());
+			case LoginStep.MfaRequired mfa -> nextStep(MfaChallengeResponse.from(mfa.getChallenge()));
+			case LoginStep.PasswordChangeRequired passwordChange ->
+					nextStep(PasswordChangeRequiredResponse.from(passwordChange.getChallenge()));
 		};
 	}
 

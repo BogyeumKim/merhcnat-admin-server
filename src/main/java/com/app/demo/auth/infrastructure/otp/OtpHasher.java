@@ -17,7 +17,7 @@ public class OtpHasher {
 	private final byte[] secret;
 
 	public OtpHasher(OtpProperties props) {
-		this.secret = props.hashSecret().getBytes(StandardCharsets.UTF_8);
+		this.secret = props.getHashSecret().getBytes(StandardCharsets.UTF_8);
 	}
 
 	/** userId 에 바인딩된 해시(hex) */

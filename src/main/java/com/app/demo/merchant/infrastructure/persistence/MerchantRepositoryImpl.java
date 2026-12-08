@@ -62,13 +62,14 @@ class MerchantRepositoryImpl implements MerchantRepository {
 
 		Map<MerchantFeature, FeatureStateCounts> features = new EnumMap<>(MerchantFeature.class);
 		for (MerchantFeature feature : MerchantFeature.values()) {
-			features.put(feature, new FeatureStateCounts(
-					number(row, alias(feature, FeatureState.AVAILABLE)),
-					number(row, alias(feature, FeatureState.UNAVAILABLE)),
-					number(row, alias(feature, FeatureState.SUSPENDED)),
-					number(row, alias(feature, FeatureState.NOT_APPLICABLE))));
+			features.put(feature, FeatureStateCounts.with()
+					.available(number(row, alias(feature, FeatureState.AVAILABLE)))
+					.unavailable(number(row, alias(feature, FeatureState.UNAVAILABLE)))
+					.suspended(number(row, alias(feature, FeatureState.SUSPENDED)))
+					.notApplicable(number(row, alias(feature, FeatureState.NOT_APPLICABLE)))
+					.create());
 		}
-		return new MerchantSummary(number(row, TOTAL_COLUMN), number(row, ACTIVE_COLUMN), features);
+		return MerchantSummary.of(number(row, TOTAL_COLUMN), number(row, ACTIVE_COLUMN), features);
 	}
 
 	@Override
@@ -76,30 +77,30 @@ class MerchantRepositoryImpl implements MerchantRepository {
 		LambdaQueryWrapper<MerchantEntity> filter = filtered(scope, search, rules);
 		long total = mapper.selectCount(filter);
 		if (total == 0) {
-			return new MerchantPage(List.of(), 0);
+			return MerchantPage.of(List.of(), 0);
 		}
 		// page·size 는 요청 검증(상한)을 거친 정수라 그대로 붙여도 안전하다
 		LambdaQueryWrapper<MerchantEntity> pageQuery = filtered(scope, search, rules)
 				.orderByAsc(MerchantEntity::getMerchantId)
-				.last("LIMIT " + search.size() + " OFFSET " + search.offset());
+				.last("LIMIT " + search.getSize() + " OFFSET " + search.offset());
 		List<Merchant> items = mapper.selectList(pageQuery).stream().map(MerchantRepositoryImpl::toDomain).toList();
-		return new MerchantPage(items, total);
+		return MerchantPage.of(items, total);
 	}
 
 	/** 범위 + 검색 조건 */
 	private static LambdaQueryWrapper<MerchantEntity> filtered(MerchantScope scope, MerchantSearch search, FeatureRules rules) {
 		LambdaQueryWrapper<MerchantEntity> query = inScope(scope);
-		String keyword = search.keyword();
+		String keyword = search.getKeyword();
 		if (keyword != null) {
 			String escaped = escapeLike(keyword);
 			query.and(w -> w.likeRight(MerchantEntity::getMerchantId, escaped).or().like(MerchantEntity::getMerchantName, escaped));
 		}
-		MerchantStatus status = search.status();
+		MerchantStatus status = search.getStatus();
 		if (status != null) {
 			query.apply(status == MerchantStatus.ACTIVE ? MerchantFeatureSql.ACTIVE : MerchantFeatureSql.SUSPENDED);
 		}
-		MerchantFeature feature = search.feature();
-		FeatureState state = search.featureState();
+		MerchantFeature feature = search.getFeature();
+		FeatureState state = search.getFeatureState();
 		if (feature != null && state != null) {
 			query.apply(MerchantFeatureSql.condition(feature, state, rules));
 		}
@@ -114,8 +115,8 @@ class MerchantRepositoryImpl implements MerchantRepository {
 
 	/** 역할별 범위 조건(MerchantScope 표와 같다). 범위 ID 는 바인딩 값으로만 들어간다 */
 	private static void applyScope(LambdaQueryWrapper<MerchantEntity> query, MerchantScope scope) {
-		String id = scope.scopeId();
-		switch (scope.role()) {
+		String id = scope.getScopeId();
+		switch (scope.getRole()) {
 			case CO_NO -> query.eq(MerchantEntity::getCompanyNumber, id);
 			case MID -> query.eq(MerchantEntity::getMerchantId, id);
 			case GID -> query.eq(MerchantEntity::getGid, id);
@@ -147,7 +148,17 @@ class MerchantRepositoryImpl implements MerchantRepository {
 	}
 
 	private static Merchant toDomain(MerchantEntity e) {
-		return new Merchant(e.getMerchantId(), e.getMerchantName(), e.getGid(), e.getL1Vid(), e.getL2Vid(), e.getL3Vid(),
-				e.getPaymentType(), e.getUseFlg(), e.getSmsFlg(), e.getKeyinFlg());
+		return Merchant.with()
+				.merchantId(e.getMerchantId())
+				.merchantName(e.getMerchantName())
+				.gid(e.getGid())
+				.l1Vid(e.getL1Vid())
+				.l2Vid(e.getL2Vid())
+				.l3Vid(e.getL3Vid())
+				.paymentType(e.getPaymentType())
+				.useFlg(e.getUseFlg())
+				.smsFlg(e.getSmsFlg())
+				.keyinFlg(e.getKeyinFlg())
+				.create();
 	}
 }

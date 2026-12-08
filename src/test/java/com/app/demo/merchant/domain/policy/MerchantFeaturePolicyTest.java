@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 class MerchantFeaturePolicyTest {
 
 	/** 지금 설정: SMS = 키인결제(3), 카카오 = 온라인인증결제(4) */
-	private static final FeatureRules RULES = new FeatureRules(EnumSet.of(PaymentType.KEYIN), EnumSet.of(PaymentType.ONLINE_AUTH));
+	private static final FeatureRules RULES = FeatureRules.of(EnumSet.of(PaymentType.KEYIN), EnumSet.of(PaymentType.ONLINE_AUTH));
 
 	@Test
 	@DisplayName("단말기·키오스크는 플래그·정지와 무관하게 결제 요청 기능(SMS·카카오·키인)이 모두 notApplicable")
@@ -37,7 +37,7 @@ class MerchantFeaturePolicyTest {
 	@Test
 	@DisplayName("설정에 단말기·키오스크를 넣어도 결제 요청 기능은 열리지 않는다")
 	void terminalIgnoredEvenIfConfigured() {
-		FeatureRules wide = new FeatureRules(EnumSet.allOf(PaymentType.class), EnumSet.allOf(PaymentType.class));
+		FeatureRules wide = FeatureRules.of(EnumSet.allOf(PaymentType.class), EnumSet.allOf(PaymentType.class));
 		assertThat(MerchantFeaturePolicy.stateOf(merchant(1, 0, 0, 0), MerchantFeature.SMS_REQUEST, wide))
 				.isEqualTo(FeatureState.NOT_APPLICABLE);
 		assertThat(MerchantFeaturePolicy.stateOf(merchant(2, 0, 0, 0), MerchantFeature.KAKAO_REQUEST, wide))
@@ -59,7 +59,7 @@ class MerchantFeaturePolicyTest {
 	@DisplayName("설정을 [3,4,6] 으로 넓히면 SMS·카카오가 그 유형 모두에서 열린다")
 	void widenedConfig() {
 		EnumSet<PaymentType> all = EnumSet.of(PaymentType.KEYIN, PaymentType.ONLINE_AUTH, PaymentType.EASY_PAY);
-		FeatureRules wide = new FeatureRules(all, all);
+		FeatureRules wide = FeatureRules.of(all, all);
 		for (int type : new int[] {3, 4, 6}) {
 			assertThat(MerchantFeaturePolicy.stateOf(merchant(type, 0, 0, 0), MerchantFeature.SMS_REQUEST, wide))
 					.isEqualTo(FeatureState.AVAILABLE);
@@ -127,6 +127,13 @@ class MerchantFeaturePolicyTest {
 	}
 
 	private static Merchant merchant(@Nullable Integer type, @Nullable Integer sms, @Nullable Integer keyin, @Nullable Integer use) {
-		return new Merchant("M1", "테스트", null, null, null, null, type, use, sms, keyin);
+		return Merchant.with()
+				.merchantId("M1")
+				.merchantName("테스트")
+				.paymentType(type)
+				.useFlg(use)
+				.smsFlg(sms)
+				.keyinFlg(keyin)
+				.create();
 	}
 }

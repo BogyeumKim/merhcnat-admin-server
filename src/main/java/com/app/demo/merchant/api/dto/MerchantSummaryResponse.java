@@ -27,9 +27,9 @@ public class MerchantSummaryResponse {
 
 	public static MerchantSummaryResponse from(MerchantSummary summary) {
 		return MerchantSummaryResponse.with()
-				.totalCount(summary.totalCount())
-				.activeCount(summary.activeCount())
-				.features(FeatureCountsResponse.from(summary.features()))
+				.totalCount(summary.getTotalCount())
+				.activeCount(summary.getActiveCount())
+				.features(FeatureCountsResponse.from(summary.getFeatures()))
 				.create();
 	}
 }

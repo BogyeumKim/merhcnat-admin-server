@@ -52,11 +52,11 @@ public class BiometricTestKeys {
 	/** 서버가 준 클레임 + iat (변조 테스트용으로 고쳐 쓸 수 있게 빌더로) */
 	public JWTClaimsSet.Builder claimsSet(BiometricSigningClaims claims, Instant iat) {
 		return new JWTClaimsSet.Builder()
-				.claim("nonce", claims.nonce())
-				.audience(claims.aud())
-				.claim("azp", claims.azp())
-				.claim("purpose", claims.purpose())
-				.claim("dih", claims.dih())
+				.claim("nonce", claims.getNonce())
+				.audience(claims.getAud())
+				.claim("azp", claims.getAzp())
+				.claim("purpose", claims.getPurpose())
+				.claim("dih", claims.getDih())
 				.issueTime(Date.from(iat));
 	}
 

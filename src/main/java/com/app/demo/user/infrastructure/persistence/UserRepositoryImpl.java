@@ -58,7 +58,13 @@ class UserRepositoryImpl implements UserRepository {
 		if (e == null) {
 			return Optional.empty();
 		}
-		return Optional.of(new UserScopeIds(e.getUserType(), e.getMid(), e.getGid(), e.getVid(), e.getCono()));
+		return Optional.of(UserScopeIds.with()
+				.userType(e.getUserType())
+				.mid(e.getMid())
+				.gid(e.getGid())
+				.vid(e.getVid())
+				.cono(e.getCono())
+				.create());
 	}
 
 	@Override

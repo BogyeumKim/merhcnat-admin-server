@@ -22,10 +22,10 @@ public class FeatureStateCountsResponse {
 
 	public static FeatureStateCountsResponse from(FeatureStateCounts counts) {
 		return FeatureStateCountsResponse.with()
-				.available(counts.available())
-				.unavailable(counts.unavailable())
-				.suspended(counts.suspended())
-				.notApplicable(counts.notApplicable())
+				.available(counts.getAvailable())
+				.unavailable(counts.getUnavailable())
+				.suspended(counts.getSuspended())
+				.notApplicable(counts.getNotApplicable())
 				.create();
 	}
 }

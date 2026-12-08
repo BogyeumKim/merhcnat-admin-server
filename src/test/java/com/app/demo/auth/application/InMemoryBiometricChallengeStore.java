@@ -20,7 +20,7 @@ class InMemoryBiometricChallengeStore {
 	static BiometricChallengeStore create() {
 		Map<String, BiometricChallenge> challenges = new HashMap<>();
 		BiometricChallengeStore store = mock(BiometricChallengeStore.class);
-		willAnswer(call -> challenges.put(call.<BiometricChallenge>getArgument(0).challengeId(), call.getArgument(0)))
+		willAnswer(call -> challenges.put(call.<BiometricChallenge>getArgument(0).getChallengeId(), call.getArgument(0)))
 				.given(store).save(any(), any());
 		given(store.consume(anyString())).willAnswer(call -> Optional.ofNullable(challenges.remove(call.<String>getArgument(0))));
 		return store;

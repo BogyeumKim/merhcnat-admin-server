@@ -20,6 +20,10 @@ public class HomeService {
 		HomeSummary summary = summaries.summaryOf(userId);
 		Notice latestNotice = noticeService.latestNotice(NoticeCategory.GENERAL).orElse(null);
 		Notice installmentNotice = noticeService.latestNotice(NoticeCategory.INSTALLMENT).orElse(null);
-		return new HomeOverview(summary, latestNotice, installmentNotice);
+		return HomeOverview.with()
+				.summary(summary)
+				.latestNotice(latestNotice)
+				.installmentNotice(installmentNotice)
+				.create();
 	}
 }

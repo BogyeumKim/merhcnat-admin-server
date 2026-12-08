@@ -108,10 +108,10 @@ public class BiometricVerifyService {
 	/** 로그인 용도이고 이 사용자·이 로그인 시도(MFA jti)·이 기기에서 발급한 생체 챌린지인지 */
 	private static boolean isLoginChallengeOf(BiometricChallenge c, Challenge ch) {
 		String deviceIdHash = Sha256.hex(ch.getClaims().getDevice().getDeviceId());
-		return c.purpose() == BiometricPurpose.LOGIN
-				&& ch.getUser().getUserId().equals(c.userId())
-				&& ch.getClaims().getJti().equals(c.sessionJti())
-				&& deviceIdHash.equals(c.deviceIdHash());
+		return c.getPurpose() == BiometricPurpose.LOGIN
+				&& ch.getUser().getUserId().equals(c.getUserId())
+				&& ch.getClaims().getJti().equals(c.getSessionJti())
+				&& deviceIdHash.equals(c.getDeviceIdHash());
 	}
 
 	/** 생체 인증 실패의 공통 응답(응답은 사유를 구분하지 않고, 감사 로그에만 사유를 남긴다) */

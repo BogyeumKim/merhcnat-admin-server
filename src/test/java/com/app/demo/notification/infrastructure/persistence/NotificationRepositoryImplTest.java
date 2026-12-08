@@ -99,8 +99,8 @@ class NotificationRepositoryImplTest {
 		assertThat(noticeRow.getCategory()).isEqualTo(NotificationCategory.NOTICE);
 		assertThat(noticeRow.isRead()).isTrue();
 		assertThat(noticeRow.getTarget()).isNotNull();
-		assertThat(noticeRow.getTarget().type()).isEqualTo(NotificationTargetType.NOTICE);
-		assertThat(noticeRow.getTarget().id()).isEqualTo("12");
+		assertThat(noticeRow.getTarget().getType()).isEqualTo(NotificationTargetType.NOTICE);
+		assertThat(noticeRow.getTarget().getId()).isEqualTo("12");
 		assertThat(page.get(0).getTarget()).isNull();
 		assertThat(notifications.countUnread(ME, since)).isEqualTo(1);
 	}

@@ -147,7 +147,7 @@ public class AccountLockService {
 	}
 
 	private int maxFailCount() {
-		return authProps.maxFailCount();
+		return authProps.getMaxFailCount();
 	}
 
 	private int remainingAttempts(String userId) {

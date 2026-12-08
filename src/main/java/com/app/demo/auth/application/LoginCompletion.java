@@ -94,7 +94,7 @@ class LoginCompletion {
 
 	/** 로그인 완료 응답용 세션 정보. 만료된 비밀번호는 완료 전에 변경을 강제하므로 passwordChangeRequired 는 보통 false 다. */
 	private SessionResult session(User user, @Nullable Integer loginType, DeviceState state, String deviceSecret) {
-		boolean required = user.isPasswordExpired(LocalDateTime.now(clock), authProps.passwordExpireDays());
+		boolean required = user.isPasswordExpired(LocalDateTime.now(clock), authProps.getPasswordExpireDays());
 		Optional<UserInfo> info = infos.find(user.getUserId()); // 기기 등록 반영 뒤에 읽는다(다른 기기로 바뀌었으면 생체 키는 이미 비워짐)
 		boolean biometricEnrolled = info.map(UserInfo::hasBiometricKey).orElse(false);
 		String biometricKeyId = info.map(UserInfo::getBioKeyId).map(BiometricKey::shortId).orElse(null);

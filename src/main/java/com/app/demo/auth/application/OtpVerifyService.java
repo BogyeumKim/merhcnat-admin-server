@@ -114,6 +114,6 @@ public class OtpVerifyService {
 
 	/** [개발용] 입력값이 설정된 고정 OTP 와 같은지 (설정이 없으면 항상 false) */
 	private boolean isDevFixedCode(String otp) {
-		return otpProps.hasDevFixedCode() && otp.equals(otpProps.devFixedCode());
+		return otpProps.hasDevFixedCode() && otp.equals(otpProps.getDevFixedCode());
 	}
 }

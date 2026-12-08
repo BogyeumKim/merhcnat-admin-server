@@ -74,7 +74,7 @@ public class BiometricEnrollService {
 			throw new BusinessException(deviceRejection.orElseThrow());
 		}
 		String deviceId = Objects.requireNonNull(info.getDeviceId()); // checkRegisteredDevice 가 등록 기기 없음을 거절했다
-		if (!Objects.equals(info.getBioKeyId(), challenge.enrolledKeyId())) {
+		if (!Objects.equals(info.getBioKeyId(), challenge.getEnrolledKeyId())) {
 			throw new BusinessException(AuthErrorCode.BIOMETRIC_CHALLENGE_INVALID); // 챌린지 발급 뒤 해제·재등록됨 → 다시 요청
 		}
 
@@ -94,12 +94,12 @@ public class BiometricEnrollService {
 		// ── [5단계] 저장: 확인한 기기·비밀키·로그인 유형·챌린지 발급 때 키 ID 가 그대로일 때만(조건부 UPDATE 한 문장) ──
 		// 남는 한계: 발급 때 키가 없었고(null) 그 사이 다른 등록 → 해제로 다시 null 이 되면 같은 값으로 보여 저장된다
 		// (같은 세션·챌린지 유효시간 안의 앱 자신의 요청 순서 문제라 허용한다).
-		BiometricKeyRecord record = new BiometricKeyRecord(key.keyId(), key.encodedBase64Url(), cmd.getPlatform());
+		BiometricKeyRecord record = BiometricKeyRecord.of(key.keyId(), key.encodedBase64Url(), cmd.getPlatform());
 		String deviceSecretHash = Sha256.hex(cmd.getDeviceSecret());
-		if (!infos.enrollBiometric(auth.getUserId(), deviceId, deviceSecretHash, challenge.enrolledKeyId(), record, LocalDateTime.now(clock))) {
+		if (!infos.enrollBiometric(auth.getUserId(), deviceId, deviceSecretHash, challenge.getEnrolledKeyId(), record, LocalDateTime.now(clock))) {
 			throw new BusinessException(UserErrorCode.DEVICE_NOT_FOUND); // 확인한 직후 기기가 바뀌었거나 비밀키 재발급·키 해제가 겹침
 		}
-		return record.keyId();
+		return record.getKeyId();
 	}
 
 	/** 생체 키 해제(이미 없어도 성공) */
@@ -118,9 +118,9 @@ public class BiometricEnrollService {
 
 	/** 등록 용도이고 이 사용자·이 세션·이 기기에서 발급한 챌린지인지 */
 	private static boolean isEnrollChallengeOf(BiometricChallenge c, AuthUser auth, String tokenDeviceIdHash) {
-		return c.purpose() == BiometricPurpose.ENROLL
-				&& auth.getUserId().equals(c.userId())
-				&& auth.getJti().equals(c.sessionJti())
-				&& tokenDeviceIdHash.equals(c.deviceIdHash());
+		return c.getPurpose() == BiometricPurpose.ENROLL
+				&& auth.getUserId().equals(c.getUserId())
+				&& auth.getJti().equals(c.getSessionJti())
+				&& tokenDeviceIdHash.equals(c.getDeviceIdHash());
 	}
 }

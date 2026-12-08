@@ -75,8 +75,8 @@ public class StepUpService {
 	public StepUpStartResult start(AuthUser auth) {
 		User user = messageUser(auth);
 		long now = nowSeconds();
-		long ttl = otpProps.challengeTtlSeconds();
-		store.save(auth.getJti(), new StepUpSession(user.getUserId(), now, now + ttl, null, 0), Duration.ofSeconds(ttl));
+		long ttl = otpProps.getChallengeTtlSeconds();
+		store.save(auth.getJti(), StepUpSession.with().userId(user.getUserId()).startedAt(now).expiresAt(now + ttl).create(), Duration.ofSeconds(ttl));
 		List<ChannelOption> channels = OtpChannel.availableFor(LoginType.MESSAGE, user).stream()
 				.map(channel -> ChannelOption.of(channel, user))
 				.toList();
@@ -93,7 +93,7 @@ public class StepUpService {
 		}
 		OtpChannel channel = Objects.requireNonNull(cmd.getChannel()); // 정책이 null(알 수 없는 값)을 거절했다
 		String destination = channel.contactOf(user).orElseThrow(() -> new BusinessException(AuthErrorCode.OTP_CHANNEL_INVALID));
-		if (store.incrementSends(auth.getJti(), auth.getExpiresAt()) > otpProps.maxSendsPerChallenge()) {
+		if (store.incrementSends(auth.getJti(), auth.getExpiresAt()) > otpProps.getMaxSendsPerChallenge()) {
 			throw new BusinessException(AuthErrorCode.STEP_UP_SEND_LIMIT_EXCEEDED);
 		}
 
@@ -103,8 +103,8 @@ public class StepUpService {
 		return StepUpSentResult.with()
 				.channel(channel)
 				.maskedDestination(ContactMasking.mask(channel, destination))
-				.expiresInSeconds(otpProps.ttlSeconds())
-				.resendAfterSeconds(otpProps.resendHintSeconds())
+				.expiresInSeconds(otpProps.getTtlSeconds())
+				.resendAfterSeconds(otpProps.getResendHintSeconds())
 				.create();
 	}
 
@@ -117,8 +117,8 @@ public class StepUpService {
 	public long verify(AuthUser auth, StepUpVerifyCommand cmd) {
 		messageUser(auth);
 		StepUpSession session = activeSession(auth);
-		String stored = session.otpHash();
-		if (stored == null || session.otpExpiresAt() <= nowSeconds()) {
+		String stored = session.getOtpHash();
+		if (stored == null || session.getOtpExpiresAt() <= nowSeconds()) {
 			throw new BusinessException(AuthErrorCode.STEP_UP_OTP_EXPIRED);
 		}
 		String userId = auth.getUserId();
@@ -127,7 +127,7 @@ public class StepUpService {
 
 		store.delete(auth.getJti());
 		accountLock.clearFailCount(userId); // 그 사이 잠겼으면 풀지 않고 400 ACCOUNT_LOCKED(성공 표시도 남기지 않음)
-		long ttl = bioProps.recentAuthSeconds();
+		long ttl = bioProps.getRecentAuthSeconds();
 		store.markVerified(auth.getJti(), StepUpPurpose.BIO_ENROLL, Duration.ofSeconds(ttl));
 		return ttl;
 	}
@@ -135,9 +135,9 @@ public class StepUpService {
 	/** 새 인증번호를 저장하고 유효 시각을 (인증번호 만료 + 60초)까지 연장한다. 줄이지 않고, 시작 + 절대 상한은 넘지 않는다 */
 	private void saveOtp(String jti, StepUpSession session, String otpHash) {
 		long now = nowSeconds();
-		long otpExpiresAt = now + otpProps.ttlSeconds();
-		long cap = session.startedAt() + otpProps.challengeMaxSeconds();
-		long expiresAt = Math.min(Math.max(session.expiresAt(), otpExpiresAt + GRACE_SECONDS), cap);
+		long otpExpiresAt = now + otpProps.getTtlSeconds();
+		long cap = session.getStartedAt() + otpProps.getChallengeMaxSeconds();
+		long expiresAt = Math.min(Math.max(session.getExpiresAt(), otpExpiresAt + GRACE_SECONDS), cap);
 		store.save(jti, session.withOtp(otpHash, otpExpiresAt, expiresAt), Duration.ofSeconds(expiresAt - now));
 	}
 
@@ -145,7 +145,7 @@ public class StepUpService {
 	private StepUpSession activeSession(AuthUser auth) {
 		long now = nowSeconds();
 		return store.find(auth.getJti())
-				.filter(session -> session.userId().equals(auth.getUserId()) && session.expiresAt() > now)
+				.filter(session -> session.getUserId().equals(auth.getUserId()) && session.getExpiresAt() > now)
 				.orElseThrow(() -> new BusinessException(AuthErrorCode.STEP_UP_EXPIRED));
 	}
 
@@ -167,7 +167,7 @@ public class StepUpService {
 	 */
 	private boolean isRecentlyAuthenticated(AuthUser auth) {
 		Instant authTime = auth.getAuthTime();
-		return authTime != null && !clock.instant().isAfter(authTime.plusSeconds(bioProps.recentAuthSeconds()));
+		return authTime != null && !clock.instant().isAfter(authTime.plusSeconds(bioProps.getRecentAuthSeconds()));
 	}
 
 	private long nowSeconds() {

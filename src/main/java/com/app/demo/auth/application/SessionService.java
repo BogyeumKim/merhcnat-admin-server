@@ -101,7 +101,7 @@ public class SessionService {
 
 	/** min(무활동 만료, 토큰 남은 수명). 최소 1초 */
 	private Duration ttlUntil(Instant tokenExpiresAt, Instant now) {
-		Duration idle = Duration.ofMinutes(authProps.sessionIdleMinutes());
+		Duration idle = Duration.ofMinutes(authProps.getSessionIdleMinutes());
 		Duration remaining = Duration.between(now, tokenExpiresAt);
 		Duration ttl = remaining.compareTo(idle) < 0 ? remaining : idle;
 		return ttl.isNegative() || ttl.isZero() ? Duration.ofSeconds(1) : ttl;

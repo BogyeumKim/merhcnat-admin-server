@@ -23,10 +23,10 @@ public class MerchantListResponse {
 
 	public static MerchantListResponse from(MerchantListResult result) {
 		return MerchantListResponse.with()
-				.items(result.items().stream().map(MerchantItemResponse::from).toList())
-				.page(result.page())
-				.size(result.size())
-				.totalCount(result.totalCount())
+				.items(result.getItems().stream().map(MerchantItemResponse::from).toList())
+				.page(result.getPage())
+				.size(result.getSize())
+				.totalCount(result.getTotalCount())
 				.create();
 	}
 }

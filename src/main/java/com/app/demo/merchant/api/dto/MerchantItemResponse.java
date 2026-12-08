@@ -34,17 +34,17 @@ public class MerchantItemResponse {
 	private final FeaturesResponse features;
 
 	public static MerchantItemResponse from(MerchantView view) {
-		Merchant merchant = view.merchant();
+		Merchant merchant = view.getMerchant();
 		return MerchantItemResponse.with()
-				.merchantId(merchant.merchantId())
-				.merchantName(merchant.merchantName())
-				.status(view.status().getKey())
-				.paymentType(merchant.paymentType())
-				.gid(merchant.gid())
-				.l1Vid(merchant.l1Vid())
-				.l2Vid(merchant.l2Vid())
-				.l3Vid(merchant.l3Vid())
-				.features(FeaturesResponse.from(view.features()))
+				.merchantId(merchant.getMerchantId())
+				.merchantName(merchant.getMerchantName())
+				.status(view.getStatus().getKey())
+				.paymentType(merchant.getPaymentType())
+				.gid(merchant.getGid())
+				.l1Vid(merchant.getL1Vid())
+				.l2Vid(merchant.getL2Vid())
+				.l3Vid(merchant.getL3Vid())
+				.features(FeaturesResponse.from(view.getFeatures()))
 				.create();
 	}
 }

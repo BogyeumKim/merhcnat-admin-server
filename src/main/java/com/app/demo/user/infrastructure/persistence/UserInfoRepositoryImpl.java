@@ -190,8 +190,8 @@ class UserInfoRepositoryImpl implements UserInfoRepository {
 		} else {
 			w.eq(UserInfoEntity::getBioKeyId, expectedKeyId);
 		}
-		w.set(UserInfoEntity::getBioKeyId, key.keyId()).set(UserInfoEntity::getBioPublicKey, key.publicKey())
-				.set(UserInfoEntity::getBioPlatform, key.platform()).set(UserInfoEntity::getBioRegisteredAt, now)
+		w.set(UserInfoEntity::getBioKeyId, key.getKeyId()).set(UserInfoEntity::getBioPublicKey, key.getPublicKey())
+				.set(UserInfoEntity::getBioPlatform, key.getPlatform()).set(UserInfoEntity::getBioRegisteredAt, now)
 				.set(UserInfoEntity::getBioLastUsedAt, null);
 		return mapper.update(null, w) == 1;
 	}

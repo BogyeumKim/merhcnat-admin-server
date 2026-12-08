@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test;
 class MerchantServiceTest {
 
 	private static final String USER = "u1";
-	private static final MerchantScope L1_SCOPE = new MerchantScope(UserRole.L1_VID, "V1");
+	private static final MerchantScope L1_SCOPE = MerchantScope.of(UserRole.L1_VID, "V1");
 
 	private final MerchantRepository merchants = mock(MerchantRepository.class);
 	private final MerchantScopeResolver scopes = mock(MerchantScopeResolver.class);
@@ -84,6 +84,14 @@ class MerchantServiceTest {
 	}
 
 	private static Merchant merchant(int type, int sms) {
-		return new Merchant("M1", "테스트", null, "V1", null, null, type, 0, sms, 0);
+		return Merchant.with()
+				.merchantId("M1")
+				.merchantName("테스트")
+				.l1Vid("V1")
+				.paymentType(type)
+				.useFlg(0)
+				.smsFlg(sms)
+				.keyinFlg(0)
+				.create();
 	}
 }

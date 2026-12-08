@@ -2,6 +2,9 @@ package com.app.demo.merchant.domain.model;
 
 import java.util.EnumSet;
 import java.util.Set;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
 
 /**
  * 기능별로 그 기능이 있는 결제 유형. 정책(판단)과 SQL 조건(집계·필터)이 모두 이 값을 쓴다.
@@ -13,11 +16,17 @@ import java.util.Set;
  *   <li>거래 취소 요청: 단말기·키오스크를 뺀 모든 유형(단말기·키오스크는 단말기에서 바로 취소)</li>
  * </ul>
  */
-public record FeatureRules(Set<PaymentType> smsPaymentTypes, Set<PaymentType> kakaoPaymentTypes) {
+@Getter
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
+public class FeatureRules {
 
-	public FeatureRules {
-		smsPaymentTypes = requestTypesOnly(smsPaymentTypes);
-		kakaoPaymentTypes = requestTypesOnly(kakaoPaymentTypes);
+	private final Set<PaymentType> smsPaymentTypes;
+
+	private final Set<PaymentType> kakaoPaymentTypes;
+
+	/** 단말기·키오스크는 넣어도 빠진다 */
+	public static FeatureRules of(Set<PaymentType> smsPaymentTypes, Set<PaymentType> kakaoPaymentTypes) {
+		return new FeatureRules(requestTypesOnly(smsPaymentTypes), requestTypesOnly(kakaoPaymentTypes));
 	}
 
 	/** 이 기능이 있는 결제 유형 */
