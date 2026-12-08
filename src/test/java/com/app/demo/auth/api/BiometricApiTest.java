@@ -80,14 +80,15 @@ class BiometricApiTest {
 	@BeforeEach
 	void setUp() {
 		userMapper.deleteById(USER);
-		UserEntity user = new UserEntity();
-		user.setUserId(USER);
-		user.setPassword(PasswordHash.of(PASSWORD));
-		user.setLoginType(1);
-		user.setUserType(UserRole.MID.getCode());
-		user.setUseType(0);
-		user.setPasswordFailCount(0);
-		user.setLastChangePw(LocalDateTime.now(clock));
+		UserEntity user = UserEntity.with()
+				.userId(USER)
+				.password(PasswordHash.of(PASSWORD))
+				.loginType(1)
+				.userType(UserRole.MID.getCode())
+				.useType(0)
+				.passwordFailCount(0)
+				.lastChangePw(LocalDateTime.now(clock))
+				.create();
 		userMapper.insert(user);
 		infos.findOrCreate(USER);
 		infos.registerDevice(USER, DeviceInfo.of(DEVICE_ID, "ANDROID", null, null, null), Sha256.hex(DEVICE_SECRET));

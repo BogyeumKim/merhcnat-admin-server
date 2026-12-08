@@ -4,12 +4,17 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.time.LocalDateTime;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
-import lombok.Setter;
+import lombok.NoArgsConstructor;
 
 /** user_info 테이블 매핑(전체 컬럼). 래퍼 타입이라 insert 때 null 은 건너뛰고 DB 기본값이 들어간다. */
 @Getter
-@Setter
+@Builder(builderMethodName = "with", buildMethodName = "create")
+@NoArgsConstructor(access = AccessLevel.PRIVATE) // MyBatis 가 no-arg 로 만든 뒤 필드 리플렉션으로 채운다
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
 @TableName("user_info")
 public class UserInfoEntity {
 

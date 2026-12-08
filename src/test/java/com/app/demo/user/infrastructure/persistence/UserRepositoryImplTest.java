@@ -35,9 +35,10 @@ class UserRepositoryImplTest {
 	@BeforeEach
 	void setUp() {
 		userMapper.deleteById(USER_ID);
-		UserEntity user = new UserEntity();
-		user.setUserId(USER_ID);
-		user.setLoginType(1);
+		UserEntity user = UserEntity.with()
+				.userId(USER_ID)
+				.loginType(1)
+				.create();
 		userMapper.insert(user); // password_fail_count 는 NULL 로 시작
 	}
 
@@ -96,14 +97,13 @@ class UserRepositoryImplTest {
 	@Test
 	@DisplayName("비밀번호 변경은 old3 ← old2 ← old1 ← 현재 순으로 밀고, 임시 표시·실패 횟수를 0 으로 한다")
 	void changePasswordShiftsHistory() {
-		UserEntity e = userMapper.selectById(USER_ID);
-		e.setPassword("cur");
-		e.setOldPassword1("old1");
-		e.setOldPassword2("old2");
-		e.setOldPassword3("old3");
-		e.setTmpPassword(1);
-		e.setPasswordFailCount(3);
-		userMapper.updateById(e);
+		userMapper.update(null, Wrappers.lambdaUpdate(UserEntity.class).eq(UserEntity::getUserId, USER_ID)
+				.set(UserEntity::getPassword, "cur")
+				.set(UserEntity::getOldPassword1, "old1")
+				.set(UserEntity::getOldPassword2, "old2")
+				.set(UserEntity::getOldPassword3, "old3")
+				.set(UserEntity::getTmpPassword, 1)
+				.set(UserEntity::getPasswordFailCount, 3));
 
 		users.changePassword(USER_ID, "Newpass1!", NOW);
 

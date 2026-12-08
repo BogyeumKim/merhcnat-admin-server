@@ -3,12 +3,17 @@ package com.app.demo.merchant.infrastructure.persistence.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
-import lombok.Setter;
+import lombok.NoArgsConstructor;
 
 /** merchant 테이블 매핑(엔티티 패키지는 NullAway 검사 제외) */
 @Getter
-@Setter
+@Builder(builderMethodName = "with", buildMethodName = "create")
+@NoArgsConstructor(access = AccessLevel.PRIVATE) // MyBatis 가 no-arg 로 만든 뒤 필드 리플렉션으로 채운다
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
 @TableName("merchant")
 public class MerchantEntity {
 

@@ -190,11 +190,12 @@ class MerchantApiTest {
 	}
 
 	private void insertUser(String userId, UserRole role, @Nullable String mid, @Nullable String vid) {
-		UserEntity user = new UserEntity();
-		user.setUserId(userId);
-		user.setUserType(role.getCode());
-		user.setMid(mid);
-		user.setVid(vid);
+		UserEntity user = UserEntity.with()
+				.userId(userId)
+				.userType(role.getCode())
+				.mid(mid)
+				.vid(vid)
+				.create();
 		users.insert(user);
 	}
 

@@ -66,8 +66,11 @@ tasks.withType(JavaCompile).configureEach {
 	}
 }
 
+// build 는 컴파일·정적 검사만 한다. 테스트는 test(또는 check) 를 직접 부를 때만 돈다: ./gradlew build test
+def testRequested = gradle.startParameter.taskNames.any { it.tokenize(':').last() in ['test', 'check'] }
 tasks.named('test') {
 	useJUnitPlatform()
+	onlyIf { testRequested }
 }
 
 // 로컬 실행(./gradlew bootRun)은 local 프로필로 뜬다. 배포 jar 에는 기본 프로필이 없다

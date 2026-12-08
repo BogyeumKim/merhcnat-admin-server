@@ -72,10 +72,11 @@ class AppStatusRepositoryImplTest {
 	}
 
 	private void insert(LocalDateTime from, LocalDateTime to, Integer useFlg) {
-		AppMaintenanceEntity entity = new AppMaintenanceEntity();
-		entity.setFrDt(from);
-		entity.setToDt(to);
-		entity.setUseFlg(useFlg); // null 이면 insert 에서 빠져 DB 기본값(0)이 적용된다
+		AppMaintenanceEntity entity = AppMaintenanceEntity.with()
+				.frDt(from)
+				.toDt(to)
+				.useFlg(useFlg) // null 이면 insert 에서 빠져 DB 기본값(0)이 적용된다
+				.create();
 		mapper.insert(entity);
 		insertedIds.add(entity.getId());
 	}

@@ -8,6 +8,7 @@ import com.app.demo.user.domain.model.UserInfo;
 import com.app.demo.user.domain.repository.UserInfoRepository.BiometricKeyRecord;
 import com.app.demo.user.domain.repository.UserInfoRepository;
 import com.app.demo.user.infrastructure.persistence.entity.UserEntity;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.app.demo.user.infrastructure.persistence.entity.UserInfoEntity;
 import com.app.demo.user.infrastructure.persistence.mapper.UserInfoMapper;
 import com.app.demo.user.infrastructure.persistence.mapper.UserMapper;
@@ -59,9 +60,10 @@ class UserInfoRepositoryImplTest {
 	}
 
 	private void insertUser(String userId, int loginType) {
-		UserEntity user = new UserEntity();
-		user.setUserId(userId);
-		user.setLoginType(loginType);
+		UserEntity user = UserEntity.with()
+				.userId(userId)
+				.loginType(loginType)
+				.create();
 		userMapper.insert(user);
 		infos.findOrCreate(userId);
 	}
@@ -78,9 +80,7 @@ class UserInfoRepositoryImplTest {
 		assertThat(infos.enrollBiometric(USER_ID, BIO_DEVICE.getDeviceId(), "secret-hash-1", null, BIO_KEY, NOW)).isTrue();
 		assertThat(infos.findOrCreate(USER_ID).getBioPublicKey()).isEqualTo("pk");
 
-		UserEntity totp = userMapper.selectById(USER_ID);
-		totp.setLoginType(0);
-		userMapper.updateById(totp);
+		userMapper.update(null, Wrappers.lambdaUpdate(UserEntity.class).eq(UserEntity::getUserId, USER_ID).set(UserEntity::getLoginType, 0));
 		assertThat(infos.enrollBiometric(USER_ID, BIO_DEVICE.getDeviceId(), "secret-hash-1", BIO_KEY.getKeyId(), BIO_KEY, NOW)).isFalse();
 	}
 
@@ -103,9 +103,8 @@ class UserInfoRepositoryImplTest {
 		insertUser(OTHER_USER_ID, 1);
 		infos.registerDevice(USER_ID, BIO_DEVICE, "secret-hash-1");
 
-		UserInfoEntity other = infoMapper.selectById(OTHER_USER_ID);
-		other.setDeviceId(BIO_DEVICE.getDeviceId());
-		assertThatThrownBy(() -> infoMapper.updateById(other)).isInstanceOf(DuplicateKeyException.class);
+		assertThatThrownBy(() -> infoMapper.update(null, Wrappers.lambdaUpdate(UserInfoEntity.class)
+				.eq(UserInfoEntity::getUserId, OTHER_USER_ID).set(UserInfoEntity::getDeviceId, BIO_DEVICE.getDeviceId()))).isInstanceOf(DuplicateKeyException.class);
 	}
 
 	@Test
@@ -219,9 +218,10 @@ class UserInfoRepositoryImplTest {
 	@Test
 	@DisplayName("비밀번호를 맞힌 적 없어 행이 없는 사용자도 잠금 시각이 기록된다(행을 만들어 기록)")
 	void markLockedCreatesMissingRow() {
-		UserEntity user = new UserEntity();
-		user.setUserId(OTHER_USER_ID);
-		user.setLoginType(1);
+		UserEntity user = UserEntity.with()
+				.userId(OTHER_USER_ID)
+				.loginType(1)
+				.create();
 		userMapper.insert(user); // user_info 행 없음
 
 		infos.markLocked(OTHER_USER_ID, NOW);

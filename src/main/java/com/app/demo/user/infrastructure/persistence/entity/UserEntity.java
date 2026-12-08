@@ -4,12 +4,17 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.time.LocalDateTime;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
-import lombok.Setter;
+import lombok.NoArgsConstructor;
 
 /** 회사 운영 user 테이블 매핑(컬럼 추가 불가, last_change_pw 는 있다고 가정). user 는 MySQL 예약어라 백틱. */
 @Getter
-@Setter
+@Builder(builderMethodName = "with", buildMethodName = "create")
+@NoArgsConstructor(access = AccessLevel.PRIVATE) // MyBatis 가 no-arg 로 만든 뒤 필드 리플렉션으로 채운다
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
 @TableName("`user`")
 public class UserEntity {
 

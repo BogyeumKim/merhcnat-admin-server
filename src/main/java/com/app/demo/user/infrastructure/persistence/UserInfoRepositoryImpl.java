@@ -30,8 +30,7 @@ class UserInfoRepositoryImpl implements UserInfoRepository {
 	public UserInfo findOrCreate(String userId) {
 		UserInfoEntity e = mapper.selectById(userId);
 		if (e == null) {
-			UserInfoEntity created = new UserInfoEntity();
-			created.setUserId(userId);
+			UserInfoEntity created = UserInfoEntity.with().userId(userId).create();
 			try {
 				mapper.insert(created); // null 필드는 건너뛰어 DB 기본값 적용
 			} catch (DuplicateKeyException _) {
@@ -60,9 +59,7 @@ class UserInfoRepositoryImpl implements UserInfoRepository {
 			return;
 		}
 		// 비밀번호를 한 번도 맞히지 않아 행이 없는 사용자: 잠금 시각만 담아 만든다(잠기는 순간은 이미 계정 존재가 드러난 뒤)
-		UserInfoEntity created = new UserInfoEntity();
-		created.setUserId(userId);
-		created.setLockedAt(at);
+		UserInfoEntity created = UserInfoEntity.with().userId(userId).lockedAt(at).create();
 		try {
 			mapper.insert(created);
 		} catch (DuplicateKeyException _) {

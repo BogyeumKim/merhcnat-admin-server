@@ -17,6 +17,7 @@ import com.app.demo.user.domain.model.DeviceInfo;
 import com.app.demo.user.domain.model.PasswordHash;
 import com.app.demo.user.domain.repository.UserInfoRepository;
 import com.app.demo.user.infrastructure.persistence.entity.UserEntity;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.app.demo.user.infrastructure.persistence.mapper.UserMapper;
 import com.jayway.jsonpath.JsonPath;
 import java.time.Clock;
@@ -74,15 +75,16 @@ class StepUpApiTest {
 	@BeforeEach
 	void setUp() {
 		userMapper.deleteById(USER);
-		UserEntity user = new UserEntity();
-		user.setUserId(USER);
-		user.setPassword(PasswordHash.of("ZzStep1234!"));
-		user.setLoginType(1);
-		user.setUserType(UserRole.MID.getCode());
-		user.setUseType(0);
-		user.setPasswordFailCount(0);
-		user.setPhoneNumberEnc(PHONE);
-		user.setLastChangePw(LocalDateTime.now(clock));
+		UserEntity user = UserEntity.with()
+				.userId(USER)
+				.password(PasswordHash.of("ZzStep1234!"))
+				.loginType(1)
+				.userType(UserRole.MID.getCode())
+				.useType(0)
+				.passwordFailCount(0)
+				.phoneNumberEnc(PHONE)
+				.lastChangePw(LocalDateTime.now(clock))
+				.create();
 		userMapper.insert(user);
 		infos.findOrCreate(USER);
 		infos.registerDevice(USER, DeviceInfo.of(DEVICE_ID, "ANDROID", null, null, null), Sha256.hex("zz-stepup-secret"));
@@ -151,9 +153,7 @@ class StepUpApiTest {
 	@DisplayName("정지된 계정은 남은 토큰으로 본인 확인·등록 챌린지를 할 수 없다(400 ACCOUNT_SUSPENDED)")
 	void suspendedAccountRejected() throws Exception {
 		String fresh = bearer(clock.instant());
-		UserEntity entity = userMapper.selectById(USER);
-		entity.setUseType(1); // 정지
-		userMapper.updateById(entity);
+		userMapper.update(null, Wrappers.lambdaUpdate(UserEntity.class).eq(UserEntity::getUserId, USER).set(UserEntity::getUseType, 1)); // 정지
 
 		mvc.perform(post("/api/users/me/step-up").header("Authorization", fresh))
 				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("ACCOUNT_SUSPENDED"));
@@ -184,9 +184,7 @@ class StepUpApiTest {
 		String old = bearer(clock.instant().minusSeconds(301));
 		mvc.perform(post("/api/users/me/step-up").header("Authorization", old)).andExpect(status().isOk());
 		send(old, "SMS").andExpect(status().isOk());
-		UserEntity entity = userMapper.selectById(USER);
-		entity.setPasswordFailCount(4);
-		userMapper.updateById(entity);
+		userMapper.update(null, Wrappers.lambdaUpdate(UserEntity.class).eq(UserEntity::getUserId, USER).set(UserEntity::getPasswordFailCount, 4));
 
 		verify(old, "111111").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("ACCOUNT_LOCKED"));
 		mvc.perform(post("/api/users/me/step-up").header("Authorization", old))

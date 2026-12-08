@@ -79,11 +79,12 @@ class AppVersionRepositoryTest {
 	}
 
 	private void insert(String platform, String version, LocalDateTime forceAt, Integer useFlg) {
-		AppVersionEntity entity = new AppVersionEntity();
-		entity.setPlatform(platform);
-		entity.setVersion(version);
-		entity.setForceDt(forceAt);
-		entity.setUseFlg(useFlg); // null 이면 insert 에서 빠져 DB 기본값(0)이 적용된다
+		AppVersionEntity entity = AppVersionEntity.with()
+				.platform(platform)
+				.version(version)
+				.forceDt(forceAt)
+				.useFlg(useFlg) // null 이면 insert 에서 빠져 DB 기본값(0)이 적용된다
+				.create();
 		mapper.insert(entity);
 		insertedIds.add(entity.getId());
 	}
