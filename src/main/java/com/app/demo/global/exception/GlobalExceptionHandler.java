@@ -28,7 +28,7 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /**
- * 컨트롤러 안의 모든 예외 → 실패 응답 {@link ErrorResponse}({code, message, data}) 단일 지점.
+ * 컨트롤러 안의 모든 예외 → 실패 응답 {@link ErrorResponse}(Problem Details 모양: type·title·status·detail·code·data) 단일 지점.
  * Spring MVC 표준 예외(404·405·415·형식 오류 등)도 같은 형식으로 바꾼다. 필터 단계 실패는 SecurityErrorHandler 담당.
  * 로그: 4xx 는 WARN 한 줄, 5xx 는 ERROR + 스택트레이스(경로는 {@link LogSafe} 로 정리).
  * Content-Type 은 항상 JSON(Accept 가 JSON 이 아니어도 — 아니면 오류 응답을 못 써 status 가 바뀐다).
@@ -125,13 +125,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 			log.warn("[{}] {} - {}", errorCode.getCode(), target, ex.getClass().getSimpleName());
 		}
 		AuthAuditContext.result(errorCode.getCode());
-		return ResponseEntity.status(errorCode.getStatus()).headers(headers).contentType(MediaType.APPLICATION_JSON)
+		return ResponseEntity.status(errorCode.getStatus()).headers(headers).contentType(MediaType.APPLICATION_PROBLEM_JSON)
 				.body(ErrorResponse.of(errorCode, data));
 	}
 
 	private static ResponseEntity<ErrorResponse> respond(ErrorCode errorCode, @Nullable ErrorDetail data) {
 		AuthAuditContext.result(errorCode.getCode()); // 인증 경로면 감사 로그에 결과 code 로 남는다
-		return ResponseEntity.status(errorCode.getStatus()).contentType(MediaType.APPLICATION_JSON)
+		return ResponseEntity.status(errorCode.getStatus()).contentType(MediaType.APPLICATION_PROBLEM_JSON)
 				.body(ErrorResponse.of(errorCode, data));
 	}
 

@@ -72,7 +72,7 @@ class AppAccessFilterTest {
 		mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content("{}"))
 				.andExpect(status().isServiceUnavailable())
 				.andExpect(jsonPath("$.code").value("MAINTENANCE"))
-				.andExpect(jsonPath("$.message").value("서비스 점검 중입니다. 잠시 후 다시 이용해 주세요."))
+				.andExpect(jsonPath("$.detail").value("서비스 점검 중입니다. 잠시 후 다시 이용해 주세요."))
 				.andExpect(jsonPath("$.data.startedAt").value(iso(window.getFrom())))
 				.andExpect(jsonPath("$.data.endsAt").value(iso(window.getTo())))
 				.andExpect(jsonPath("$.data.impact").doesNotExist());

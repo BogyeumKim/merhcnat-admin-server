@@ -38,11 +38,11 @@ public class EnvelopeErrorReportValve extends ErrorReportValve {
 		}
 		CommonErrorCode errorCode = CommonErrorCode.fromStatus(status);
 		try {
-			response.setContentType("application/json");
+			response.setContentType("application/problem+json");
 			response.setCharacterEncoding(StandardCharsets.UTF_8);
 			Writer writer = response.getReporter();
 			if (writer != null) {
-				writer.write(jsonMapper.writeValueAsString(ErrorResponse.of(errorCode)));
+				writer.write(jsonMapper.writeValueAsString(ErrorResponse.of(errorCode, status)));
 				response.finishResponse();
 			}
 		} catch (IOException | IllegalStateException e) {

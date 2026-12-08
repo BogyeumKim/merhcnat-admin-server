@@ -67,9 +67,9 @@ class TomcatLevelErrorTest {
 	private static void assertEnvelope(String raw, int status, String code) {
 		String head = raw.substring(0, Math.max(raw.indexOf("\r\n\r\n"), 0)).toLowerCase(Locale.ROOT);
 		assertThat(raw).startsWith("HTTP/1.1 " + status + " ");
-		assertThat(head).contains("content-type: application/json");
+		assertThat(head).contains("content-type: application/problem+json");
 		assertThat(head).doesNotContain("\r\nserver:");
-		assertThat(raw).contains("\"code\":\"" + code + "\"").doesNotContainIgnoringCase("tomcat").doesNotContain("<html");
+		assertThat(raw).contains("\"status\":" + status).contains("\"code\":\"" + code + "\"").doesNotContainIgnoringCase("tomcat").doesNotContain("<html");
 	}
 
 	private String send(String request) throws IOException {
