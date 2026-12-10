@@ -81,6 +81,8 @@
 
 - **함정**: nginx `add_header` 는 하위 블록(location)에 add_header 가 하나라도 있으면 상위(server) 것을 **전혀 물려받지 않는다**. 헤더 묶음을 별도 파일로 만들어 각 location 에 `include` 한다.
 - `frame-ancestors` 는 `<meta>` CSP 로는 적용되지 않으므로 반드시 헤더로 낸다.
+- CSP 는 두 곳에서 동시에 적용된다: 웹 `index.html` 의 `<meta>`(frame-ancestors 제외) + nginx 헤더. 브라우저는 **둘 다** 지켜야 통과시키므로, 정책을 바꿀 때는 두 곳을 같은 값으로 함께 고친다(한쪽만 풀면 효과 없음).
+- nonce 는 쓰지 않는다(사용자 결정 2026-12-10). `index.html` 을 정적 파일 그대로 내보내면 된다(`sub_filter` 불필요).
 - 서버 응답에 Spring 이 이미 붙인 헤더와 겹치면 중복이 생길 수 있다 — `/api/` 에서는 `proxy_hide_header` 로 서버 값을 숨기고 nginx 값 하나만 내거나, 같은 값인지 확인한다.
 
 ### 2-6. 로그
