@@ -2,7 +2,6 @@ package com.app.demo.auth.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -136,7 +135,7 @@ class StepUpApiTest {
 	@DisplayName("비밀번호 변경으로 재발급된 토큰은 2단계 인증 시각(auth_time)을 이어받아 300초 창이 다시 열리지 않는다, auth_time 없는 옛 토큰도 본인 확인 필요")
 	void passwordChangeDoesNotReopenRecentAuth() throws Exception {
 		String old = bearer(clock.instant().minusSeconds(301));
-		String body = mvc.perform(put("/api/users/me/password").header("Authorization", old).contentType(MediaType.APPLICATION_JSON)
+		String body = mvc.perform(post("/api/users/me/password").header("Authorization", old).contentType(MediaType.APPLICATION_JSON)
 						.content("{\"currentPassword\":\"ZzStep1234!\",\"newPassword\":\"ZzStep5678!\"}"))
 				.andExpect(status().isOk())
 				.andReturn().getResponse().getContentAsString();

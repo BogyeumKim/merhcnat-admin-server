@@ -54,6 +54,14 @@ class TomcatLevelErrorTest {
 	}
 
 	@Test
+	void putIsRejectedWith405EnvelopeBeforeReadingBody() throws IOException {
+		String response = send("PUT /api/devices/me HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\n"
+				+ "Content-Length: 2\r\nConnection: close\r\n\r\n{}");
+		assertEnvelope(response, 405, "METHOD_NOT_ALLOWED");
+		assertThat(response).containsIgnoringCase("Allow: GET, POST, DELETE");
+	}
+
+	@Test
 	void firewallRejectionIs400Envelope() throws IOException {
 		assertEnvelope(send("GET /api//home/summary HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"), 400, "BAD_REQUEST");
 		assertEnvelope(send("GET /api/home;x=1/summary HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"), 400, "BAD_REQUEST");

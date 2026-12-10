@@ -48,6 +48,7 @@ case "$file" in
     has '^package [a-z0-9_.]+\.config;' && add "config/ 패키지 금지 → 설정 클래스는 자기 관심사 패키지에 (가이드 2절)"
     has '(LocalDateTime|LocalDate|Instant|ZonedDateTime|OffsetDateTime)\.now\(\)' && add "시각은 주입받은 Clock 으로(now(clock)) — 인자 없는 now() 금지 (CLAUDE.md)"
     has 'HttpStatus\.(CREATED|ACCEPTED|NO_CONTENT|RESET_CONTENT|PARTIAL_CONTENT|NON_AUTHORITATIVE_INFORMATION|MULTI_STATUS)\b' && add "성공은 200 만 — 다른 2xx 금지 (CLAUDE.md HTTP 응답 규칙)"
+    has '@PutMapping|@PatchMapping|RequestMethod\.(PUT|PATCH)' && add "HTTP 메서드는 GET·POST·DELETE 만 → 변경은 @PostMapping (사용자 결정 2026-12-10, HttpMethodFilter 가 그 외 405)"
     has 'FIXME|@author' && add "FIXME·@author 금지 → 필요하면 // TODO 무엇을 한 줄 (가이드 4절 주석)"
     case "$file" in
       */domain/*)

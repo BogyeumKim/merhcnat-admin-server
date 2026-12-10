@@ -4,7 +4,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -27,6 +27,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.RedisSystemException;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -38,7 +39,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 공격자가 임의의 경로·메서드·헤더·본문을 보냈을 때 항상 오류 응답(ErrorResponse: Problem Details 모양 type·title·status·detail·code) + 올바른 4xx 가 나가는지 검증한다.
- * 비인증 요청은 경로 존재 여부와 상관없이 401, 인증된 요청은 404/405/406/415/400/413 으로 구분된다.
+ * 허용하지 않는 메서드(GET·POST·DELETE 외)는 인증과 무관하게 먼저 405, 그 밖의 비인증 요청은 경로 존재 여부와 상관없이 401,
+ * 인증된 요청은 404/405/406/415/400/413 으로 구분된다.
  */
 @ActiveProfiles("local") // DB·Redis 접속 정보와 테스트용 비밀 값은 application-local.yaml 에 있다
 @SpringBootTest
@@ -92,6 +94,20 @@ class HttpErrorHandlingTest {
 		sessions.delete(USER);
 	}
 
+	// ── 허용 메서드 밖(GET·POST·DELETE 외): 인증·경로와 무관하게 405 ──
+
+	@Test
+	void disallowedMethodsAre405BeforeAuthentication() throws Exception {
+		for (HttpMethod method : new HttpMethod[] {HttpMethod.PUT, HttpMethod.PATCH, HttpMethod.HEAD, HttpMethod.OPTIONS}) {
+			for (String path : new String[] {"/api/devices/me", "/api/auth/login", "/api/nope"}) {
+				expectEnvelope(mvc.perform(request(method, path)), 405, "METHOD_NOT_ALLOWED")
+						.andExpect(header().string("Allow", "GET, POST, DELETE"));
+				expectEnvelope(mvc.perform(auth(request(method, path))), 405, "METHOD_NOT_ALLOWED")
+						.andExpect(header().string("Allow", "GET, POST, DELETE"));
+			}
+		}
+	}
+
 	// ── 비인증: 어떤 경로·메서드든 401 (경로 존재 여부를 숨긴다) ──
 
 	@Test
@@ -131,7 +147,7 @@ class HttpErrorHandlingTest {
 
 	@Test
 	void unsupportedContentTypeIs415() throws Exception {
-		expectEnvelope(mvc.perform(auth(put("/api/devices/me")).contentType(MediaType.TEXT_PLAIN).content("x")),
+		expectEnvelope(mvc.perform(auth(post("/api/devices/me")).contentType(MediaType.TEXT_PLAIN).content("x")),
 				415, "UNSUPPORTED_MEDIA_TYPE");
 	}
 
@@ -142,10 +158,10 @@ class HttpErrorHandlingTest {
 
 	@Test
 	void malformedBodiesAre400() throws Exception {
-		expectEnvelope(mvc.perform(auth(put("/api/devices/me")).contentType(MediaType.APPLICATION_JSON).content("{bad")),
+		expectEnvelope(mvc.perform(auth(post("/api/devices/me")).contentType(MediaType.APPLICATION_JSON).content("{bad")),
 				400, "BAD_REQUEST");
-		expectEnvelope(mvc.perform(auth(put("/api/devices/me")).contentType(MediaType.APPLICATION_JSON)), 400, "BAD_REQUEST");
-		expectEnvelope(mvc.perform(auth(put("/api/devices/me")).contentType(MediaType.APPLICATION_JSON)
+		expectEnvelope(mvc.perform(auth(post("/api/devices/me")).contentType(MediaType.APPLICATION_JSON)), 400, "BAD_REQUEST");
+		expectEnvelope(mvc.perform(auth(post("/api/devices/me")).contentType(MediaType.APPLICATION_JSON)
 				.content("{\"deviceSecret\":{\"a\":1}}")), 400, "BAD_REQUEST");
 	}
 

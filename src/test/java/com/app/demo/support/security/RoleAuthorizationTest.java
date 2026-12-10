@@ -1,7 +1,7 @@
 package com.app.demo.support.security;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -79,10 +79,10 @@ class RoleAuthorizationTest {
 	@DisplayName("역할 없음이어도 계정 자체 관리 경로(비밀번호 변경·기기)는 403 이 아니다")
 	void accountPathsIgnoreRole() throws Exception {
 		// 본문이 비어 400(입력 오류)이 나오면 인가는 통과한 것이다
-		mvc.perform(put("/api/users/me/password").header("Authorization", bearer(10))
+		mvc.perform(post("/api/users/me/password").header("Authorization", bearer(10))
 						.contentType(MediaType.APPLICATION_JSON).content("{}"))
 				.andExpect(status().isBadRequest());
-		mvc.perform(put("/api/devices/me").header("Authorization", bearer(10))
+		mvc.perform(post("/api/devices/me").header("Authorization", bearer(10))
 						.contentType(MediaType.APPLICATION_JSON).content("{}"))
 				.andExpect(status().isBadRequest());
 	}

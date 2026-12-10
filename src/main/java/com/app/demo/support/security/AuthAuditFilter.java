@@ -38,14 +38,14 @@ public class AuthAuditFilter extends OncePerRequestFilter {
 			Map.entry("POST /api/auth/password/temp", "PASSWORD_TEMP"),
 			Map.entry("POST /api/auth/logout", "LOGOUT"),
 			Map.entry("POST /api/auth/biometric/verify", "BIO_VERIFY"),
-			Map.entry("PUT /api/users/me/password", "PASSWORD_CHANGE"),
+			Map.entry("POST /api/users/me/password", "PASSWORD_CHANGE"),
 			Map.entry("POST /api/users/me/biometric/challenge", "BIO_ENROLL_CHALLENGE"),
 			Map.entry("POST /api/users/me/biometric", "BIO_ENROLL"),
 			Map.entry("DELETE /api/users/me/biometric", "BIO_DELETE"),
 			Map.entry("POST /api/users/me/step-up", "STEP_UP_START"),
 			Map.entry("POST /api/users/me/step-up/otp/send", "STEP_UP_OTP_SEND"),
 			Map.entry("POST /api/users/me/step-up/otp/verify", "STEP_UP_OTP_VERIFY"),
-			Map.entry("PUT /api/devices/me", "DEVICE_PUSH_UPDATE"));
+			Map.entry("POST /api/devices/me", "DEVICE_PUSH_UPDATE"));
 
 	@Override
 	protected boolean shouldNotFilter(HttpServletRequest request) {

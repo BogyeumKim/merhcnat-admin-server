@@ -19,7 +19,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 /**
- * 비밀번호 변경(PUT, Bearer). 현재 비밀번호 오류는 로그인과 같은 횟수에 합산(탈취 토큰 대입 방어), 규칙 위반·재사용은 합산 안 함.
+ * 비밀번호 변경(POST, Bearer). 현재 비밀번호 오류는 로그인과 같은 횟수에 합산(탈취 토큰 대입 방어), 규칙 위반·재사용은 합산 안 함.
  * 흐름 전체를 트랜잭션으로 묶지 않고, 성공 쓰기(저장 + 오류 횟수 초기화)는 UPDATE 한 문장.
  * 성공하면 같은 기기로 새 Access-Token 을 발급해 세션 교체(이전 토큰 SESSION_REPLACED, 기기 등록·비밀키 유지).
  */

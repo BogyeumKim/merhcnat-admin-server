@@ -10,7 +10,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -23,7 +23,7 @@ public class DeviceController {
 	private final DeviceService deviceService;
 
 	/** 현재 등록 기기의 푸시 설정 갱신. 200 {@code {updated: true}} */
-	@PutMapping(value = "/api/devices/me", consumes = MediaType.APPLICATION_JSON_VALUE)
+	@PostMapping(value = "/api/devices/me", consumes = MediaType.APPLICATION_JSON_VALUE)
 	public DeviceUpdatedResponse update(
 			@AuthenticationPrincipal AuthUser user,
 			@Valid @RequestBody DeviceUpdateRequest request) {

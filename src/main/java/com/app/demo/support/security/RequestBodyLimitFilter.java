@@ -22,11 +22,11 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * 요청 본문 크기 상한 64KB(Tomcat maxPostSize 는 폼에만 적용되어 JSON 은 직접 막는다) → 413 PAYLOAD_TOO_LARGE.
- * Content-Length 초과는 읽기 전에, chunked 는 읽는 도중 상한을 넘는 순간 막는다. 모든 필터(Logbook 포함)보다 먼저 실행한다.
+ * Content-Length 초과는 읽기 전에, chunked 는 읽는 도중 상한을 넘는 순간 막는다. 메서드 필터(HttpMethodFilter) 다음, Logbook 을 포함한 나머지 필터보다 먼저 실행한다.
  */
 @Slf4j
 @Component
-@Order(Ordered.HIGHEST_PRECEDENCE)
+@Order(Ordered.HIGHEST_PRECEDENCE + 1)
 @RequiredArgsConstructor
 public class RequestBodyLimitFilter extends OncePerRequestFilter {
 

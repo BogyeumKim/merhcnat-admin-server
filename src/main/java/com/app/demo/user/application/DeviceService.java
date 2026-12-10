@@ -14,7 +14,7 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-/** 등록 기기의 푸시 설정(PUT /api/devices/me). */
+/** 등록 기기의 푸시 설정(POST /api/devices/me). */
 @Service
 @RequiredArgsConstructor
 public class DeviceService {

@@ -4,7 +4,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -85,7 +84,7 @@ class AuthResponseBodyTest {
 		given(passwordService.change(any(AuthUser.class), anyString(), anyString()))
 				.willReturn(AccessToken.with().value("new.jwt.token").jti("new-jti").expiresAt(Instant.now().plusSeconds(60)).create());
 
-		mvc.perform(put("/api/users/me/password").header("Authorization", "Bearer " + current.getValue())
+		mvc.perform(post("/api/users/me/password").header("Authorization", "Bearer " + current.getValue())
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{\"currentPassword\":\"Test1234!\",\"newPassword\":\"Abcd1234!\"}"))
 				.andExpect(status().isOk())
