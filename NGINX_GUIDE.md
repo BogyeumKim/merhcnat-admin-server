@@ -58,6 +58,7 @@
 - [ ] `location ^~ /web/assets/` : `try_files $uri =404;` + `Cache-Control: public, max-age=31536000, immutable`.
 - [ ] `location ^~ /web/` : `try_files $uri /web/index.html;` (SPA fallback).
 - [ ] `location = /web/index.html` : `Cache-Control: no-cache` (새 배포가 바로 보이게. index.html 을 오래 캐시하면 옛 화면이 남는다).
+- [ ] 해시 없는 정적 파일(`/web/open-source-licenses.json`, `/web/favicon.svg`)도 `no-cache`(웹 README 캐시 규칙과 같게).
 - [ ] 메서드는 GET 만: `if ($request_method != GET) { return 405; }` (`limit_except` 는 HEAD 를 자동 허용하고 거부 시 403 이라 쓰지 않는다).
 - [ ] 소스맵(`*.map`)이 배포 산출물에 있으면 404(웹은 운영 빌드에서 소스맵을 뺀다).
 - [ ] 디렉터리 목록 `autoindex off`.
@@ -76,7 +77,7 @@
 | X-Frame-Options | `DENY` |
 | Permissions-Policy | `camera=(), microphone=(), geolocation=(), payment=()` (웹이 쓰는 기능이 생기면 조정) |
 | Cross-Origin-Opener-Policy | `same-origin` |
-| Content-Security-Policy (`/web/` 응답만) | 웹 세션 확정값으로. 목표안: `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'` |
+| Content-Security-Policy (`/web/` 응답만) | 웹 확정값(웹 da00656): `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'self'; require-trusted-types-for 'script'; trusted-types 'none'; frame-ancestors 'none'` (index.html meta 에도 같은 값이 있고 meta 에는 frame-ancestors 만 빠져 있다 — 바꿀 때 둘을 함께) |
 
 - **함정**: nginx `add_header` 는 하위 블록(location)에 add_header 가 하나라도 있으면 상위(server) 것을 **전혀 물려받지 않는다**. 헤더 묶음을 별도 파일로 만들어 각 location 에 `include` 한다.
 - `frame-ancestors` 는 `<meta>` CSP 로는 적용되지 않으므로 반드시 헤더로 낸다.
