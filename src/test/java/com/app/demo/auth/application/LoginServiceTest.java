@@ -122,6 +122,33 @@ class LoginServiceTest {
 	}
 
 	@Test
+	@DisplayName("이 기기가 다른 계정 소유면 CHANGED + 다른 계정 표시만, 그 계정 아이디는 마스킹해도 내려주지 않는다")
+	void deviceOwnedByOtherAccountHidesOwnerId() {
+		given(users.findById(USER_ID)).willReturn(Optional.of(user(1, false, now.minusDays(1))));
+		given(infos.findOrCreate(USER_ID)).willReturn(UserInfo.with().userId(USER_ID).create());
+		given(infos.findUserIdByDeviceId(DEVICE_ID)).willReturn("other_owner");
+
+		assertThat(service.login(command(null))).isInstanceOfSatisfying(LoginStep.MfaRequired.class, mfa -> {
+			assertThat(mfa.getChallenge().getDeviceState()).isEqualTo(DeviceState.CHANGED);
+			assertThat(mfa.getChallenge().getDeviceRegisteredToOtherAccount()).isTrue();
+			assertThat(mfa.getChallenge().getRegisteredUserIdMasked()).isNull();
+		});
+	}
+
+	@Test
+	@DisplayName("본인의 다른 기기가 등록돼 있으면 CHANGED + 본인 아이디(마스킹)")
+	void ownOtherDeviceShowsOwnMaskedId() {
+		given(users.findById(USER_ID)).willReturn(Optional.of(user(1, false, now.minusDays(1))));
+		given(infos.findOrCreate(USER_ID)).willReturn(UserInfo.with().userId(USER_ID).deviceId("old-device").create());
+
+		assertThat(service.login(command(null))).isInstanceOfSatisfying(LoginStep.MfaRequired.class, mfa -> {
+			assertThat(mfa.getChallenge().getDeviceState()).isEqualTo(DeviceState.CHANGED);
+			assertThat(mfa.getChallenge().getDeviceRegisteredToOtherAccount()).isNull();
+			assertThat(mfa.getChallenge().getRegisteredUserIdMasked()).isEqualTo("uni****er");
+		});
+	}
+
+	@Test
 	@DisplayName("등록 기기 + 비밀키가 맞아도 OTP 를 생략하지 않는다(생체 키가 없으면 MFA_REQUIRED, 생체 챌린지 없음)")
 	void trustedDeviceStillNeedsSecondFactor() {
 		given(users.findById(USER_ID)).willReturn(Optional.of(user(1, false, now.minusDays(1))));

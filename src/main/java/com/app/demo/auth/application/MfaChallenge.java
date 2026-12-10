@@ -36,9 +36,9 @@ public class MfaChallenge {
 	/** 생체 2단계 인증 챌린지. 이 기기에 생체 키가 등록된 MESSAGE 계정이고 기기 비밀키가 맞을 때만, 그 외 null(응답에서 제외) */
 	private final @Nullable BiometricChallengeResult biometric;
 
-	/** deviceState=CHANGED 일 때 이 기기에 현재 등록된 아이디(마스킹): 본인의 다른 기기면 본인, 다른 계정 소유 기기면 그 계정. 그 외 null(응답에서 제외) */
+	/** deviceState=CHANGED 이고 본인의 다른 기기가 등록돼 있을 때 본인 아이디(마스킹). 다른 계정 소유 기기·그 외 null(응답에서 제외) */
 	private final @Nullable String registeredUserIdMasked;
 
-	/** 이 기기가 다른 계정에 등록돼 있으면 true(registeredUserIdMasked 는 그 계정 아이디). 그 외 null(응답에서 제외) */
+	/** 이 기기가 다른 계정에 등록돼 있으면 true(그 계정 아이디는 내려주지 않는다). 그 외 null(응답에서 제외) */
 	private final @Nullable Boolean deviceRegisteredToOtherAccount;
 }

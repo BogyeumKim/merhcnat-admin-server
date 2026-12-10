@@ -129,7 +129,8 @@ public class LoginService {
 
 	/**
 	 * 기기 안내 정보. MATCH: 이 사용자에 등록된 기기와 같음(비밀키 일치와 무관) / NONE: 최초
-	 * / CHANGED: 본인의 다른 기기가 등록돼 있음 → 본인 아이디(마스킹), 이 기기가 다른 계정 소유 → 다른 계정 표시 + 그 계정 아이디(마스킹)
+	 * / CHANGED: 본인의 다른 기기가 등록돼 있음 → 본인 아이디(마스킹), 이 기기가 다른 계정 소유 → 다른 계정 표시만
+	 * (그 계정 아이디는 마스킹해도 내려주지 않는다 — 기기 ID 를 바꿔 보내 남의 아이디 일부를 알아내지 못하게, 사용자 결정 2026-12-10)
 	 */
 	private DeviceNotice deviceNotice(String userId, UserInfo info, DeviceInfo device) {
 		if (info.hasDevice(device.getDeviceId())) {
@@ -137,7 +138,7 @@ public class LoginService {
 		}
 		String owner = infos.findUserIdByDeviceId(device.getDeviceId());
 		if (owner != null && !owner.equals(userId)) {
-			return new DeviceNotice(DeviceState.CHANGED, IdMasking.mask(owner), Boolean.TRUE);
+			return new DeviceNotice(DeviceState.CHANGED, null, Boolean.TRUE);
 		}
 		if (info.getDeviceId() != null) {
 			return new DeviceNotice(DeviceState.CHANGED, IdMasking.mask(userId), null);
