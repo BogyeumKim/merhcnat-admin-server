@@ -120,6 +120,20 @@ class HttpErrorHandlingTest {
 		expectEnvelope(mvc.perform(post("/api/nope").contentType(MediaType.APPLICATION_JSON).content("{}")), 401, "UNAUTHORIZED");
 	}
 
+	// ── 보안 헤더(Spring Security 기본값): 성공·실패 응답 모두. HSTS 는 HTTPS 요청(프록시 X-Forwarded-Proto 반영)에만 ──
+
+	@Test
+	void securityHeadersOnSuccessAndFailure() throws Exception {
+		for (ResultActions result : new ResultActions[] {
+				mvc.perform(auth(get("/api/test-probe/param").param("n", "1")).secure(true)).andExpect(status().isOk()),
+				mvc.perform(get("/api/home/summary").secure(true)).andExpect(status().isUnauthorized())}) {
+			result.andExpect(header().string("X-Content-Type-Options", "nosniff"))
+					.andExpect(header().string("X-Frame-Options", "DENY"))
+					.andExpect(header().string("Cache-Control", containsString("no-store")))
+					.andExpect(header().string("Strict-Transport-Security", containsString("max-age=31536000")));
+		}
+	}
+
 	// ── 헬스체크: 인증 없이 열려 있고, 상태 외의 정보(구성 요소·상세)는 내보내지 않는다 ──
 
 	@Test
