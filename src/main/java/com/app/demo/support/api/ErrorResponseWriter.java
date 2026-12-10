@@ -1,6 +1,7 @@
 package com.app.demo.support.api;
 
 import com.app.demo.support.exception.ErrorCode;
+import com.app.demo.support.web.SecurityHeaders;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -27,6 +28,7 @@ public class ErrorResponseWriter {
 	/** 상황별 문구·부가 정보(data)를 담아 쓴다. data 가 null 이면 응답에서 제외된다. */
 	public void write(HttpServletResponse response, ErrorCode errorCode, String detail, @Nullable ErrorDetail data) throws IOException {
 		response.setStatus(errorCode.getStatus().value());
+		SecurityHeaders.apply(response); // Security 필터보다 앞에서 쓰는 응답에도 같은 보안 헤더
 		response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
 		response.setCharacterEncoding(StandardCharsets.UTF_8.name());
 		jsonMapper.writeValue(response.getWriter(), ErrorResponse.of(errorCode, detail, data));

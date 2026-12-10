@@ -52,7 +52,7 @@
 - [ ] `proxy_intercept_errors off` (서버의 problem+json 오류 본문을 그대로 전달).
 - [ ] 메서드 제한·SPA fallback 을 넣지 않는다.
 - [ ] 타임아웃: `proxy_read_timeout` 은 서버 처리 시간에 맞춰 정한다(기본 60s).
-- [ ] 아래 2-5 공통 보안 헤더(서버가 직접 쓰는 405·413 에는 Spring 보안 헤더가 없으므로 nginx 가 붙여 메운다).
+- [ ] 아래 2-5 공통 보안 헤더(서버도 모든 응답에 nosniff·X-Frame-Options·no-store 를 붙인다 — 405·413·방화벽 400·Tomcat 오류 포함. nginx 는 HSTS 등 나머지를 더하고, 같은 이름은 중복되지 않게 2-5 주의 참고).
 
 ### 2-3. `/web/` 정적 파일
 - [ ] `location ^~ /web/assets/` : `try_files $uri =404;` + `Cache-Control: public, max-age=31536000, immutable`.

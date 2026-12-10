@@ -1,6 +1,7 @@
 package com.app.demo.support.exception;
 
 import com.app.demo.support.api.ErrorResponse;
+import com.app.demo.support.web.SecurityHeaders;
 import java.io.IOException;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
@@ -38,6 +39,7 @@ public class EnvelopeErrorReportValve extends ErrorReportValve {
 		}
 		CommonErrorCode errorCode = CommonErrorCode.fromStatus(status);
 		try {
+			SecurityHeaders.apply(response);
 			response.setContentType("application/problem+json");
 			response.setCharacterEncoding(StandardCharsets.UTF_8);
 			Writer writer = response.getReporter();

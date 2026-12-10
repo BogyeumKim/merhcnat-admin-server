@@ -100,8 +100,8 @@ class HttpErrorHandlingTest {
 	void disallowedMethodsAre405BeforeAuthentication() throws Exception {
 		for (HttpMethod method : new HttpMethod[] {HttpMethod.PUT, HttpMethod.PATCH, HttpMethod.HEAD, HttpMethod.OPTIONS}) {
 			for (String path : new String[] {"/api/devices/me", "/api/auth/login", "/api/nope"}) {
-				expectEnvelope(mvc.perform(request(method, path)), 405, "METHOD_NOT_ALLOWED")
-						.andExpect(header().string("Allow", "GET, POST, DELETE"));
+				expectSecurityHeaders(expectEnvelope(mvc.perform(request(method, path)), 405, "METHOD_NOT_ALLOWED")
+						.andExpect(header().string("Allow", "GET, POST, DELETE")));
 				expectEnvelope(mvc.perform(auth(request(method, path))), 405, "METHOD_NOT_ALLOWED")
 						.andExpect(header().string("Allow", "GET, POST, DELETE"));
 			}
@@ -132,6 +132,15 @@ class HttpErrorHandlingTest {
 					.andExpect(header().string("Cache-Control", containsString("no-store")))
 					.andExpect(header().string("Strict-Transport-Security", containsString("max-age=31536000")));
 		}
+		// Security 처리기(401)가 ErrorResponseWriter 로 쓴 응답도 헤더가 중복되지 않는다
+		expectSecurityHeaders(mvc.perform(get("/api/home/summary")));
+	}
+
+	/** Security 필터보다 앞에서 거부된 응답에도 같은 보안 헤더가 한 번씩만 붙는다 */
+	private static ResultActions expectSecurityHeaders(ResultActions result) throws Exception {
+		return result.andExpect(header().stringValues("X-Content-Type-Options", "nosniff"))
+				.andExpect(header().stringValues("X-Frame-Options", "DENY"))
+				.andExpect(header().stringValues("Cache-Control", "no-cache, no-store, max-age=0, must-revalidate"));
 	}
 
 	// ── 헬스체크: 인증 없이 열려 있고, 상태 외의 정보(구성 요소·상세)는 내보내지 않는다 ──
@@ -213,8 +222,8 @@ class HttpErrorHandlingTest {
 	@Test
 	void oversizedBodyIs413() throws Exception {
 		String big = "{\"userId\":\"" + "a".repeat(70 * 1024) + "\"}";
-		expectEnvelope(mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(big)),
-				413, "PAYLOAD_TOO_LARGE");
+		expectSecurityHeaders(expectEnvelope(mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(big)),
+				413, "PAYLOAD_TOO_LARGE"));
 	}
 
 	// ── 방화벽(StrictHttpFirewall) 거부 ──
@@ -226,6 +235,10 @@ class HttpErrorHandlingTest {
 				r.setRequestURI(uri);
 				return r;
 			})), 400, "BAD_REQUEST");
+			expectSecurityHeaders(mvc.perform(get("/").with(r -> {
+				r.setRequestURI(uri);
+				return r;
+			})));
 		}
 	}
 

@@ -49,8 +49,9 @@ class TomcatLevelErrorTest {
 
 	@Test
 	void traceIsRejectedWith405Envelope() throws IOException {
-		assertEnvelope(send("TRACE /api/home/summary HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"), 405,
-				"METHOD_NOT_ALLOWED");
+		String response = send("TRACE /api/home/summary HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n");
+		assertEnvelope(response, 405, "METHOD_NOT_ALLOWED");
+		assertThat(response).containsIgnoringCase("X-Content-Type-Options: nosniff"); // Tomcat 밸브 응답에도 보안 헤더
 	}
 
 	@Test
@@ -58,7 +59,9 @@ class TomcatLevelErrorTest {
 		String response = send("PUT /api/devices/me HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\n"
 				+ "Content-Length: 2\r\nConnection: close\r\n\r\n{}");
 		assertEnvelope(response, 405, "METHOD_NOT_ALLOWED");
-		assertThat(response).containsIgnoringCase("Allow: GET, POST, DELETE");
+		assertThat(response).containsIgnoringCase("Allow: GET, POST, DELETE")
+				.containsIgnoringCase("X-Content-Type-Options: nosniff")
+				.containsIgnoringCase("Cache-Control: no-cache, no-store");
 	}
 
 	@Test
