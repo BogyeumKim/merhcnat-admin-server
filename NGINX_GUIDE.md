@@ -20,6 +20,7 @@
 
 - `/api/**` 에는 SPA fallback 을 절대 걸지 않는다(없는 API 가 HTML 200 으로 바뀌면 앱이 성공으로 오해).
 - 앱(네이티브)과 웹(WebView)은 모두 같은 `/api/**` 를 부른다. 웹은 같은 출처 상대 경로 `/api/...` 로만 호출한다.
+- 이 도메인에는 우리 웹·API 외의 콘텐츠(사용자 업로드 파일, 다른 서비스 페이지 등)를 올리지 않는다. 웹 브리지와 CSP 가 같은 출처를 신뢰하므로, 같은 출처의 다른 콘텐츠는 토큰 탈취 통로가 된다.
 
 ### 1-2. 클라이언트 IP·프로토콜 전달
 - 서버는 `forward-headers-strategy: native`(Tomcat RemoteIpValve)로 **신뢰 프록시가 준 X-Forwarded-For·X-Forwarded-Proto 만** 쓴다. 감사 로그 IP·HSTS 판단이 여기에 달려 있다.
