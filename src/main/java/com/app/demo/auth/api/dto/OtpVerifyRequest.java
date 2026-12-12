@@ -2,6 +2,7 @@ package com.app.demo.auth.api.dto;
 
 import com.app.demo.auth.application.OtpVerifyCommand;
 import com.app.demo.auth.domain.model.OtpChannel;
+import com.app.demo.auth.support.OtpInput;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.AccessLevel;
@@ -33,7 +34,7 @@ public class OtpVerifyRequest {
 		return OtpVerifyCommand.with()
 				.challengeToken(challengeToken)
 				.channel(OtpChannel.parse(channel).orElse(null)) // 문자열 → 수단은 여기서 한 번만 바꾼다
-				.otp(otp)
+				.otp(OtpInput.normalize(otp)) // 붙여넣기 공백·하이픈 제거(형식 오류로 실패 횟수가 늘지 않게)
 				.create();
 	}
 }

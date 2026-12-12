@@ -1,6 +1,7 @@
 package com.app.demo.auth.api.dto;
 
 import com.app.demo.auth.application.StepUpVerifyCommand;
+import com.app.demo.auth.support.OtpInput;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.AccessLevel;
@@ -21,6 +22,6 @@ public class StepUpOtpVerifyRequest {
 	private final String otp;
 
 	public StepUpVerifyCommand toCommand() {
-		return StepUpVerifyCommand.with().otp(otp).create();
+		return StepUpVerifyCommand.with().otp(OtpInput.normalize(otp)).create();
 	}
 }
