@@ -23,11 +23,11 @@
 - 이 도메인에는 우리 웹·API 외의 콘텐츠(사용자 업로드 파일, 다른 서비스 페이지 등)를 올리지 않는다. 웹 브리지와 CSP 가 같은 출처를 신뢰하므로, 같은 출처의 다른 콘텐츠는 토큰 탈취 통로가 된다.
 
 ### 1-2. 클라이언트 IP·프로토콜 전달
-- 서버는 `forward-headers-strategy: native`(Tomcat RemoteIpValve)로 **신뢰 프록시가 준 X-Forwarded-For·X-Forwarded-Proto 만** 쓴다. 감사 로그 IP·HSTS 판단이 여기에 달려 있다.
-- nginx 는 `X-Forwarded-For` 를 클라이언트가 보낸 값에 덧붙이지 말고 **실제 접속 IP 로 덮어쓴다**(`$remote_addr`). 위조된 XFF 가 감사 로그에 남지 않게.
+- 서버는 `forward-headers-strategy: native`(Tomcat RemoteIpValve) + `server.tomcat.remoteip.remote-ip-header: x-real-ip` 로 **신뢰 프록시가 준 X-Real-IP·X-Forwarded-Proto 만** 쓴다(사용자 결정 2026-12-13, X-Forwarded-For 는 읽지 않는다). 감사 로그 IP·HSTS 판단이 여기에 달려 있다.
+- nginx 는 `X-Real-IP` 를 **항상 실제 접속 IP 로 덮어쓴다**(`proxy_set_header X-Real-IP $remote_addr;`). 클라이언트가 보낸 X-Real-IP 가 그대로 넘어가면 감사 로그 IP 가 위조된다. 쓰지 않는 `X-Forwarded-For` 는 넘기지 않는다(`proxy_set_header X-Forwarded-For "";`).
 - `X-Forwarded-Proto` 는 `$scheme`(https)으로 넘긴다 — 서버가 HTTPS 로 인식해야 HSTS 등 보안 헤더가 붙는다.
-- nginx 앞에 LB 가 하나 더 있으면 nginx `realip` 모듈로 LB 대역만 신뢰해 원래 IP 를 먼저 복원한다.
-- nginx 대역이 사설 대역 기본값이 아니면 서버 설정 `server.tomcat.remoteip.internal-proxies` 에 nginx 주소를 지정한다.
+- nginx 앞에 LB·WAF 가 있으면 nginx `realip` 모듈로 그 대역만 신뢰해 원래 IP 를 먼저 복원한다(`set_real_ip_from <LB·WAF 대역>; real_ip_header <LB 가 주는 헤더>; real_ip_recursive on;`). 복원하지 않으면 `$remote_addr` 가 LB 주소라 X-Real-IP 에 LB 주소가 들어간다.
+- 서버 설정 `server.tomcat.remoteip.internal-proxies` 를 nginx 주소(정규식)만으로 좁힌다. 기본값은 사설 대역 전체라 같은 네트워크의 다른 호스트도 X-Real-IP 를 위조할 수 있다. 서버에는 nginx·LB 헬스체크 외 직접 접속을 막는다(보안그룹).
 
 ### 1-3. 헬스체크
 - LB·k8s 는 **서버에 직접** `GET /actuator/health` (HEAD·OPTIONS 는 서버가 405). nginx 를 거쳐 외부에서 열지 않는다.
@@ -47,7 +47,7 @@
 
 ### 2-2. `/api/` (location `^~ /api/`)
 - [ ] `proxy_pass` → Spring(업스트림 주소는 배포 값).
-- [ ] `proxy_set_header Host $host; X-Forwarded-For $remote_addr; X-Forwarded-Proto $scheme;`
+- [ ] `proxy_set_header Host $host; X-Real-IP $remote_addr; X-Forwarded-For ""; X-Forwarded-Proto $scheme;`
 - [ ] `client_max_body_size 64k` (서버 상한과 같게 — 서버도 413 problem+json 으로 막는다).
 - [ ] 캐시 금지(서버가 `Cache-Control: no-store` 를 보낸다. nginx `proxy_cache` 를 쓰지 않는다).
 - [ ] `proxy_intercept_errors off` (서버의 problem+json 오류 본문을 그대로 전달).
@@ -97,7 +97,7 @@
 - [ ] `curl -i -X PUT https://<도메인>/api/devices/me` → 405 + `application/problem+json` + `Allow: GET, POST, DELETE`(서버 응답 그대로).
 - [ ] `curl -i https://<도메인>/api/nope` → 401 problem+json(HTML 아님).
 - [ ] `curl -i https://<도메인>/actuator/health` → 404(외부 차단).
-- [ ] `curl -i -H 'X-Forwarded-For: 1.2.3.4' ...` → 서버 감사 로그 IP 가 1.2.3.4 가 아니라 실제 접속 IP.
+- [ ] `curl -i -H 'X-Real-IP: 1.2.3.4' -H 'X-Forwarded-For: 1.2.3.4' ...` → 서버 감사 로그 IP 가 1.2.3.4 가 아니라 실제 접속 IP.
 - [ ] 64KB 초과 본문 POST → 413.
 
 ## 근거
