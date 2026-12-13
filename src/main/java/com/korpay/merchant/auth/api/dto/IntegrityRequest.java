@@ -10,7 +10,7 @@ import lombok.Getter;
 import lombok.extern.jackson.Jacksonized;
 import org.jspecify.annotations.Nullable;
 
-/** 로그인 device.integrity. token 에는 nonce 가 들어 있어야 한다. token·nonce 는 Logbook 에서 가린다. */
+/** 로그인 device.integrity. Android 토큰의 requestHash 는 base64url(SHA-256(nonce)), iOS assertion 은 SHA-256(nonce) 에 서명. token·nonce 는 Logbook 에서 가린다. */
 @Getter
 @Builder(builderMethodName = "with", buildMethodName = "create")
 @AllArgsConstructor(access = AccessLevel.PRIVATE)

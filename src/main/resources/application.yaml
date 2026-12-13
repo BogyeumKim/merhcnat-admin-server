@@ -74,7 +74,7 @@ auth:
     mode: AUDIT                #   OFF(검증 안 함) / AUDIT(감사 로그만, 로컬·개발 서버) / ENFORCE(PASSED 외 차단, 운영 = application-prod.yaml)
     nonce-ttl-seconds: 300     #   POST /api/auth/integrity/nonce 로 받은 일회용 nonce 유효시간
     on-verifier-error: ALLOW   #   ENFORCE 에서 Google 검증 서버 장애·할당량 초과(ERROR): ALLOW(통과 + 감사 로그 integrity=ERROR) / BLOCK(503 INTEGRITY_CHECK_UNAVAILABLE)
-    android:                   #   Play Integrity. Google 호출 인증 = 환경 변수 GOOGLE_APPLICATION_CREDENTIALS(서비스 계정 키 파일 경로, 비밀 값은 설정에 두지 않는다)
+    android:                   #   Play Integrity standard 요청(requestHash = base64url(SHA-256(nonce))). Google 호출 인증 = 환경 변수 GOOGLE_APPLICATION_CREDENTIALS(서비스 계정 키 파일 경로, 비밀 값은 설정에 두지 않는다)
       package-name:            #     앱 applicationId(비면 Android 검증 안 함)
       certificate-sha256-digests: []   # Play Console 앱 서명 키 인증서 SHA-256(콜론 hex 또는 base64). 여러 개 가능
       token-max-age-seconds: 300       # 토큰 발급 시각이 서버 시각과 이만큼 이내

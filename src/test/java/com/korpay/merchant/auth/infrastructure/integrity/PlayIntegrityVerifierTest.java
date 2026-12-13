@@ -41,7 +41,7 @@ class PlayIntegrityVerifierTest {
 			new PlayIntegrityProperties(PACKAGE, List.of(CERT_COLON_HEX), 300, 5), client, Clock.fixed(NOW, ZoneOffset.UTC));
 
 	@Test
-	@DisplayName("정상 토큰(nonce·패키지·시각·PLAY_RECOGNIZED·인증서·MEETS_DEVICE_INTEGRITY)은 PASSED")
+	@DisplayName("정상 standard 토큰(requestHash·패키지·시각·PLAY_RECOGNIZED·인증서·MEETS_DEVICE_INTEGRITY)은 PASSED")
 	void passes() {
 		assertThat(verifyWith(UnaryOperator.identity()).getVerdict()).isEqualTo(IntegrityVerdict.PASSED);
 	}
@@ -49,7 +49,9 @@ class PlayIntegrityVerifierTest {
 	@Test
 	@DisplayName("항목마다 다르면 FAILED 이고 사유를 남긴다")
 	void failsWithReason() {
-		assertFailed(p -> set(p, "requestDetails", "nonce", "other"), "NONCE_MISMATCH");
+		assertFailed(p -> set(p, "requestDetails", "requestHash", "other"), "REQUEST_HASH_MISMATCH");
+		assertFailed(p -> set(p, "requestDetails", "requestHash", NONCE), "REQUEST_HASH_MISMATCH");   // nonce 원문(해시 안 함)은 거절
+		assertFailed(p -> { ((ObjectNode) p.get("requestDetails")).remove("requestHash"); return p; }, "REQUEST_HASH_MISMATCH");
 		assertFailed(p -> set(p, "requestDetails", "requestPackageName", "com.evil"), "PACKAGE_MISMATCH");
 		assertFailed(p -> setLong(p, NOW.minusSeconds(301).toEpochMilli()), "TOKEN_STALE");
 		assertFailed(p -> set(p, "appIntegrity", "appRecognitionVerdict", "UNRECOGNIZED_VERSION"), "APP_NOT_RECOGNIZED");
@@ -101,6 +103,13 @@ class PlayIntegrityVerifierTest {
 		assertThat(check.getReason()).isEqualTo(reason);
 	}
 
+	@Test
+	@DisplayName("requestHash = base64url(SHA-256(nonce UTF-8)), 패딩 없음 43자 — 앱과 맞추는 고정 값")
+	void requestHashRule() {
+		assertThat(PlayIntegrityVerifier.requestHash("abc")).isEqualTo("ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0");
+		assertThat(PlayIntegrityVerifier.requestHash(NONCE)).hasSize(43);
+	}
+
 	private static IntegrityProof proof() {
 		return IntegrityProof.with().token("token").nonce(NONCE).create();
 	}
@@ -109,12 +118,12 @@ class PlayIntegrityVerifierTest {
 	private static ObjectNode validPayload() {
 		JsonNode node = JSON.readTree("""
 				{
-				  "requestDetails": {"requestPackageName": "%s", "timestampMillis": "%d", "nonce": "%s"},
+				  "requestDetails": {"requestPackageName": "%s", "timestampMillis": "%d", "requestHash": "%s"},
 				  "appIntegrity": {"appRecognitionVerdict": "PLAY_RECOGNIZED", "packageName": "%s",
 				                   "certificateSha256Digest": ["%s"], "versionCode": "42"},
 				  "deviceIntegrity": {"deviceRecognitionVerdict": ["MEETS_DEVICE_INTEGRITY", "MEETS_BASIC_INTEGRITY"]},
 				  "accountDetails": {"appLicensingVerdict": "LICENSED"}
-				}""".formatted(PACKAGE, NOW.minusSeconds(10).toEpochMilli(), NONCE, PACKAGE, b64(CERT)));
+				}""".formatted(PACKAGE, NOW.minusSeconds(10).toEpochMilli(), PlayIntegrityVerifier.requestHash(NONCE), PACKAGE, b64(CERT)));
 		return (ObjectNode) node;
 	}
 
