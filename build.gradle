@@ -30,6 +30,8 @@ dependencies {
 	implementation 'com.baomidou:mybatis-plus-spring-boot4-starter:3.5.18.1'   // MyBatis-Plus (Spring Boot 4 전용 스타터)
 	implementation 'org.zalando:logbook-spring-boot-starter:4.2.0'   // 요청·응답 본문 로그(민감 필드는 가린다)
 	implementation 'org.springframework.security:spring-security-oauth2-jose'   // JWT 발급·검증(Nimbus JOSE + JWT). 리소스 서버 자동 구성은 쓰지 않고 JwtAuthFilter 가 직접 검증한다
+	implementation 'io.sentry:sentry-spring-boot-4-starter:8.68.0'   // 서버 오류 알림(Sentry, SENTRY_DSN 없으면 꺼짐). 성능 추적은 OTel 이 맡아 끈다
+	implementation 'io.sentry:sentry-logback:8.68.0'   // ERROR 로그 → Sentry 이벤트, INFO 이상 → breadcrumb
 	runtimeOnly 'com.mysql:mysql-connector-j'
 
 	// null 안전성: Spring Boot 4 / Spring Framework 7 표준인 JSpecify (@NullMarked, @Nullable)
