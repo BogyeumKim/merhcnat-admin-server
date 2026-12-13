@@ -120,6 +120,10 @@ tasks.named('sentryCollectSourcesJava') {
 tasks.named('sentryUploadSourceBundleJava') {
 	onlyIf('Sentry 토큰(SENTRY_AUTH_TOKEN 또는 .sentryclirc)이 있을 때만 업로드') { sentryTokenPresent }
 }
+// 배포 jar 를 bootJar 만으로 만들어도 jar 에 든 번들 ID 의 소스가 올라가게 한다(플러그인 기본은 assemble·build 에만 걸림)
+tasks.named('bootJar') {
+	finalizedBy 'sentryUploadSourceBundleJava'   // 업로드 작업이 assemble 뒤에 오도록 플러그인이 묶어 두어 dependsOn 은 순환이 된다
+}
 
 // 개발용 설정(DB 비밀번호·고정 OTP·개발 키)은 배포 jar 에 넣지 않는다
 tasks.named('bootJar') {
