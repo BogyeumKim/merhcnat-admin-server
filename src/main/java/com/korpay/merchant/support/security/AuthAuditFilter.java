@@ -33,6 +33,7 @@ public class AuthAuditFilter extends OncePerRequestFilter {
 	private static final Map<String, String> EVENTS = Map.ofEntries(
 			Map.entry("POST /api/auth/login", "LOGIN"),
 			Map.entry("POST /api/auth/integrity/nonce", "INTEGRITY_NONCE"),
+			Map.entry("POST /api/auth/integrity/attest", "INTEGRITY_ATTEST"),
 			Map.entry("POST /api/auth/otp/send", "OTP_SEND"),
 			Map.entry("POST /api/auth/otp/verify", "OTP_VERIFY"),
 			Map.entry("POST /api/auth/password/temp", "PASSWORD_TEMP"),
@@ -74,6 +75,7 @@ public class AuthAuditFilter extends OncePerRequestFilter {
 		fields.put("ip", request.getRemoteAddr());
 		fields.put("device", attribute(request, AuthAuditContext.DEVICE));
 		fields.put("integrity", attribute(request, AuthAuditContext.INTEGRITY));
+		putIfRecorded(fields, request, "integrityReason", AuthAuditContext.INTEGRITY_REASON);
 		putIfRecorded(fields, request, "reason", AuthAuditContext.REASON);
 		putIfRecorded(fields, request, "key", AuthAuditContext.KEY);
 		putIfRecorded(fields, request, "platform", AuthAuditContext.PLATFORM);

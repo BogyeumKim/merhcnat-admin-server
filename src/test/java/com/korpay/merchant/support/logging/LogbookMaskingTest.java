@@ -100,4 +100,19 @@ class LogbookMaskingTest {
 		assertThat(logs).contains("/api/auth/integrity/nonce");
 		assertThat(logs).doesNotContain("expiresInSeconds").doesNotContain("deviceId");
 	}
+
+	@Test
+	@DisplayName("App Attest 키 등록이 실패(4xx)해도 기기 ID·키 ID·nonce·attestation 원문은 로그(본문·감사)에 남지 않는다")
+	void attestFailureMasksDeviceAndKey(CapturedOutput output) throws Exception {
+		given(integrityService.attest(any())).willThrow(new BusinessException(AuthErrorCode.DEVICE_INSECURE));
+
+		mvc.perform(post("/api/auth/integrity/attest").contentType(MediaType.APPLICATION_JSON).content("""
+				{"deviceId":"attest-device-raw","keyId":"attest-key-raw","nonce":"attest-nonce-raw","attestation":"attest-object-raw"}
+				"""));
+
+		String logs = output.getAll();
+		assertThat(logs).contains("event=INTEGRITY_ATTEST").contains("DEVICE_INSECURE");
+		assertThat(logs).doesNotContain("attest-device-raw").doesNotContain("attest-key-raw")
+				.doesNotContain("attest-nonce-raw").doesNotContain("attest-object-raw");
+	}
 }

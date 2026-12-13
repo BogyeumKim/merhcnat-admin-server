@@ -13,3 +13,9 @@ logging:
 
 sentry:
   environment: production   # 오류 알림 환경 이름(앱과 같은 production, DSN 은 환경 변수 SENTRY_DSN)
+
+# 기기 무결성: 운영은 차단(ENFORCE). auth.integrity.android·ios 설정이 비어 있으면 기동하지 않는다(IntegrityEnforceGuard).
+# 무결성 정보를 보내지 않는 구버전 앱은 MISSING → 400 DEVICE_INSECURE 이므로 켜기 전에 강제 업데이트(app_version force_dt)를 먼저 건다.
+auth:
+  integrity:
+    mode: ENFORCE

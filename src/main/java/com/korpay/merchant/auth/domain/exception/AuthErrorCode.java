@@ -19,6 +19,8 @@ public enum AuthErrorCode implements ErrorCode {
 
 	// 기기 무결성 (auth.integrity.mode = ENFORCE 일 때만)
 	DEVICE_INSECURE(HttpStatus.BAD_REQUEST, "DEVICE_INSECURE", "보안 위험이 있는 기기에서는 이용할 수 없습니다."),
+	/** iOS: 앱의 App Attest 키가 서버에 등록되지 않음 → 앱은 POST /api/auth/integrity/attest 로 등록한 뒤 다시 로그인 */
+	DEVICE_ATTESTATION_REQUIRED(HttpStatus.BAD_REQUEST, "DEVICE_ATTESTATION_REQUIRED", "기기 확인이 필요합니다. 다시 시도해 주세요."),
 
 	// 로그인 세션 (Redis, 사용자당 최신 Access-Token 1개만 유효)
 	SESSION_EXPIRED(HttpStatus.UNAUTHORIZED, "SESSION_EXPIRED", "세션이 만료되었습니다. 다시 로그인해 주세요."),

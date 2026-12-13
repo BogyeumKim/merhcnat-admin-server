@@ -17,6 +17,7 @@ public class AuthAuditContext {
 	static final String DEVICE = AuthAuditContext.class.getName() + ".device";
 	static final String RESULT = AuthAuditContext.class.getName() + ".result";
 	static final String INTEGRITY = AuthAuditContext.class.getName() + ".integrity";
+	static final String INTEGRITY_REASON = AuthAuditContext.class.getName() + ".integrityReason";
 	static final String ATTEMPT = AuthAuditContext.class.getName() + ".attempt";
 	static final String REASON = AuthAuditContext.class.getName() + ".reason";
 	static final String KEY = AuthAuditContext.class.getName() + ".key";
@@ -41,9 +42,15 @@ public class AuthAuditContext {
 		put(RESULT, code);
 	}
 
-	/** 기기 무결성 검증 결과 (PASSED / FAILED / MISSING / UNVERIFIED). 토큰·nonce 값은 남기지 않는다 */
-	public void integrity(String verdict) {
+	/**
+	 * 기기 무결성 판정(PASSED / FAILED / MISSING / ATTESTATION_REQUIRED / ERROR / UNVERIFIED)과 내부 사유(예: DEVICE_NOT_TRUSTED).
+	 * 토큰·nonce·키 값은 남기지 않는다
+	 */
+	public void integrity(String verdict, @Nullable String reason) {
 		put(INTEGRITY, verdict);
+		if (reason != null) {
+			put(INTEGRITY_REASON, reason);
+		}
 	}
 
 	/** 응답에는 합쳐 둔 실패의 내부 사유·통과 경로(예: BIOMETRIC_INVALID 중 SIGNATURE_INVALID). 비밀 값은 넣지 않는다 */

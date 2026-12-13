@@ -7,6 +7,6 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 @MapperScan({"com.korpay.merchant.user.infrastructure.persistence.mapper", "com.korpay.merchant.notice.infrastructure.persistence.mapper",
 		"com.korpay.merchant.appstatus.infrastructure.persistence.mapper", "com.korpay.merchant.merchant.infrastructure.persistence.mapper",
-		"com.korpay.merchant.notification.infrastructure.persistence.mapper"})
+		"com.korpay.merchant.notification.infrastructure.persistence.mapper", "com.korpay.merchant.auth.infrastructure.persistence.mapper"})
 public class PersistenceConfig {
 }

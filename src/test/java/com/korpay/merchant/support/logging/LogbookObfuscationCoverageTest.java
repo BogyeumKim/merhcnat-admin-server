@@ -26,8 +26,8 @@ import org.springframework.core.type.filter.RegexPatternTypeFilter;
  */
 class LogbookObfuscationCoverageTest {
 
-	/** 비밀이거나 개인정보일 수 있는 이름(대소문자 무시) */
-	private static final Pattern SECRET_LIKE = Pattern.compile("(?i)(?!masked).*(password|secret|token|nonce|jws|publickey|deviceid|challengeid|dih|phone|customername).*");
+	/** 비밀이거나 개인정보일 수 있는 이름(대소문자 무시, 이미 가린 masked* 제외) */
+	private static final Pattern SECRET_LIKE = Pattern.compile("(?i)(?!masked)(.*(password|secret|token|nonce|jws|publickey|deviceid|challengeid|dih|attestation|phone|customername).*|keyid)");
 
 	// otp 는 일부러 넣지 않는다: 짧게 만료되는 일회용 값이라 본문 로그에 남긴다(사용자 결정, CLAUDE.md).
 
