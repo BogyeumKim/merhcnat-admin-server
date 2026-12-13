@@ -7,6 +7,7 @@ import com.app.demo.auth.domain.exception.AuthErrorCode;
 import com.app.demo.auth.domain.model.ChallengeClaims;
 import com.app.demo.auth.support.IdMasking;
 import com.app.demo.support.exception.BusinessException;
+import com.app.demo.support.logging.RequestLogContext;
 import com.app.demo.support.security.AuthAuditContext;
 import com.app.demo.support.security.Sha256;
 import com.app.demo.user.domain.model.DeviceInfo;
@@ -98,6 +99,7 @@ class ChallengeService {
 		String maskedUserId = IdMasking.mask(claims.getUserId());
 		String deviceIdHash = Sha256.hex(claims.getDevice().getDeviceId());
 		AuthAuditContext.subject(maskedUserId, deviceIdHash);
+		RequestLogContext.loginUser(claims.getUserId());
 		AuthAuditContext.loginAttempt(claims.getJti());
 		User user = users.findById(claims.getUserId()).orElseThrow(ChallengeService::expired);
 		accountLock.checkLocked(user);

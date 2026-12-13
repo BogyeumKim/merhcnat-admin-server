@@ -5,6 +5,7 @@ import com.app.demo.auth.domain.model.BiometricPurpose;
 import com.app.demo.auth.domain.model.OtpChannel;
 import com.app.demo.auth.support.IdMasking;
 import com.app.demo.support.exception.BusinessException;
+import com.app.demo.support.logging.RequestLogContext;
 import com.app.demo.support.security.AuthAuditContext;
 import com.app.demo.support.security.Sha256;
 import com.app.demo.user.domain.model.DeviceInfo;
@@ -45,6 +46,7 @@ public class LoginService {
 		String maskedUserId = IdMasking.mask(cmd.getUserId());
 		String deviceIdHash = Sha256.hex(device.getDeviceId());
 		AuthAuditContext.subject(maskedUserId, deviceIdHash);
+		RequestLogContext.loginUser(cmd.getUserId());
 
 		// ── [0단계] 기기 무결성: id/pw 보다 먼저 확인해 차단 기기는 아이디 존재·시도 횟수에 닿지 않는다 ──
 		integrity.check(device, cmd.getIntegrity());

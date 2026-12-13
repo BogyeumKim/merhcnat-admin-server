@@ -10,7 +10,8 @@ import org.slf4j.MDC;
  * 키 이름은 ECS 필드 이름이라 운영 JSON 로그(Boot ECS 형식은 점을 중첩 객체로 쓴다)에서 {@code user.id}·{@code client.ip} 등으로 바로 검색된다.
  * <ul>
  *   <li>{@code client.ip}: 접속 공인 IP(Tomcat RemoteIpValve 가 신뢰 프록시의 X-Real-IP 로 정한 값). 요청 시작에 넣는다.</li>
- *   <li>{@code user.id}: 로그인 아이디 원문(사용자 결정). Access-Token 이 현재 세션으로 인증된 요청에만.</li>
+ *   <li>{@code user.id}: 로그인 아이디 원문(사용자 결정). Access-Token 이 현재 세션으로 인증된 요청, 그리고 로그인 단계 요청
+ *       (login 은 입력한 아이디 그대로 — 없는 아이디·오타도 남겨 "왜 틀렸는지" 추적, 사용자 결정 2026-12-13 / otp·생체·password/temp 는 챌린지 토큰의 아이디).</li>
  *   <li>{@code session.id}: Access-Token jti 의 SHA-256 앞 12자(로그인 1회 = 세션 1개, jti 원문은 남기지 않음).</li>
  *   <li>{@code device.id}: 기기 ID 해시 앞 8자(감사 로그 device 와 같은 값, 기기 ID 원문은 남기지 않음).</li>
  * </ul>
@@ -30,6 +31,11 @@ public class RequestLogContext {
 	/** 요청 시작: 접속 IP */
 	static void start(String clientIp) {
 		MDC.put(CLIENT_IP, clientIp);
+	}
+
+	/** 로그인 단계 요청의 아이디(login 은 입력값 그대로, 이후 단계는 챌린지 토큰의 아이디). 세션은 아직 없다 */
+	public static void loginUser(String userId) {
+		MDC.put(USER_ID, userId);
 	}
 
 	/** 현재 세션으로 인증된 요청의 사용자·세션·기기 */

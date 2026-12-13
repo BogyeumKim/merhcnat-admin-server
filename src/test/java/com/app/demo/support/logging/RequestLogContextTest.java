@@ -106,6 +106,19 @@ class RequestLogContextTest {
 	}
 
 	@Test
+	@DisplayName("로그인 요청: 틀린(없는) 아이디도 입력값(앞뒤 공백 제거) 그대로 user.id 에 남는다")
+	void loginRequestCarriesEnteredUserId() throws Exception {
+		String body = """
+				{"userId":"  zz_logctx_no_such_user ","password":"Wrong1234!","device":{"deviceId":"logctx-device","platform":"IOS"}}
+				""";
+		mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(body))
+				.andExpect(status().isUnauthorized());
+
+		assertThat(mdcOf("AUTH_AUDIT")).containsEntry(RequestLogContext.USER_ID, "zz_logctx_no_such_user");
+		assertMdcCleared();
+	}
+
+	@Test
 	@DisplayName("405(메서드 필터)·413(본문 상한)도 X-Request-Id = 그 WARN 줄의 traceId")
 	void earlyErrorResponsesHaveRequestId() throws Exception {
 		MvcResult notAllowed = mvc.perform(put("/api/devices/me")).andExpect(status().isMethodNotAllowed()).andReturn();
