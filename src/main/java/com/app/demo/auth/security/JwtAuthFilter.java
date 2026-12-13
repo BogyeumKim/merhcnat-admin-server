@@ -6,6 +6,7 @@ import com.app.demo.auth.domain.exception.AuthErrorCode;
 import com.app.demo.auth.support.IdMasking;
 import com.app.demo.support.exception.CommonErrorCode;
 import com.app.demo.support.exception.LogSafe;
+import com.app.demo.support.logging.RequestLogContext;
 import com.app.demo.support.security.AuthAuditContext;
 import com.app.demo.support.security.AuthUser;
 import com.app.demo.support.security.SecurityErrorHandler;
@@ -52,7 +53,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 		AuthAuditContext.subject(IdMasking.mask(user.getUserId()), user.getDeviceIdHash());
 		try {
 			switch (sessions.verify(user)) {
-				case CURRENT -> SecurityContextHolder.getContext().setAuthentication(authenticated(user));
+				case CURRENT -> {
+					SecurityContextHolder.getContext().setAuthentication(authenticated(user));
+					RequestLogContext.authenticated(user); // 이후 로그 줄에 user.id·session.id·device.id
+				}
 				case MISSING -> SecurityErrorHandler.reject(request, AuthErrorCode.SESSION_EXPIRED);
 				case REPLACED -> SecurityErrorHandler.reject(request, AuthErrorCode.SESSION_REPLACED);
 			}

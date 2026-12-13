@@ -19,11 +19,11 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * 이 서버의 HTTP 메서드는 GET·POST·DELETE 만(사용자 결정 2026-12-10). 그 외(PUT·PATCH·HEAD·OPTIONS 등)는
- * 인증·로그(Logbook)·본문 읽기보다 먼저 405 METHOD_NOT_ALLOWED + Allow 헤더로 돌려보낸다. 가장 먼저 실행되는 필터.
+ * 인증·로그(Logbook)·본문 읽기보다 먼저 405 METHOD_NOT_ALLOWED + Allow 헤더로 돌려보낸다. 요청 로그 문맥(traceId·IP) 바로 다음에 실행된다.
  */
 @Slf4j
 @Component
-@Order(Ordered.HIGHEST_PRECEDENCE)
+@Order(Ordered.HIGHEST_PRECEDENCE + 3) // trace 시작·요청 로그 문맥(RequestLogContextFilter) 다음, 그 밖의 모든 필터보다 앞
 @RequiredArgsConstructor
 public class HttpMethodFilter extends OncePerRequestFilter {
 

@@ -4,6 +4,7 @@ import com.app.demo.support.api.ErrorResponseWriter;
 import com.app.demo.support.exception.CommonErrorCode;
 import com.app.demo.support.exception.LogSafe;
 import com.app.demo.support.exception.PayloadTooLargeException;
+import com.app.demo.support.logging.RequestLogContextFilter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ReadListener;
 import jakarta.servlet.ServletException;
@@ -26,7 +27,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
  */
 @Slf4j
 @Component
-@Order(Ordered.HIGHEST_PRECEDENCE + 1)
+@Order(Ordered.HIGHEST_PRECEDENCE + 4)
 @RequiredArgsConstructor
 public class RequestBodyLimitFilter extends OncePerRequestFilter {
 
@@ -53,7 +54,11 @@ public class RequestBodyLimitFilter extends OncePerRequestFilter {
 		} catch (PayloadTooLargeException _) {
 			log.warn("[{}] {} - chunked body over limit", CommonErrorCode.PAYLOAD_TOO_LARGE.getCode(), LogSafe.target(request));
 			if (!response.isCommitted()) {
-				response.reset();
+				String requestId = response.getHeader(RequestLogContextFilter.REQUEST_ID_HEADER);
+				response.reset(); // 헤더까지 지워지므로 요청 ID 는 다시 붙인다
+				if (requestId != null) {
+					response.setHeader(RequestLogContextFilter.REQUEST_ID_HEADER, requestId);
+				}
 				writer.write(response, CommonErrorCode.PAYLOAD_TOO_LARGE);
 			}
 		}
