@@ -55,9 +55,9 @@ mybatis-plus:
 logging:
   level:
     org.zalando.logbook: TRACE   # 요청·응답 한 쌍을 남긴다(Logbook 은 TRACE 로 쓴다)
-    com.app.demo.user.infrastructure.persistence: INFO
-    com.app.demo.notice.infrastructure.persistence: INFO
-    com.app.demo.merchant.infrastructure.persistence: INFO
+    com.korpay.merchant.user.infrastructure.persistence: INFO
+    com.korpay.merchant.notice.infrastructure.persistence: INFO
+    com.korpay.merchant.merchant.infrastructure.persistence: INFO
 
 # 비밀 값(jwt.secret, jwt.challenge-secret, otp.hash-secret, otp.dev-fixed-code)은 application-local.yaml(git 제외)에 둔다.
 jwt:
