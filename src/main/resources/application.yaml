@@ -35,6 +35,8 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
   jackson:
     default-property-inclusion: non_null   # null 필드는 응답에서 제외
+    deserialization:
+      accept-float-as-int: false   # 정수 필드(금액 등)에 소수(1.5)가 오면 잘라 받지 않고 400
   data:
     redis:                # 로그인 세션 저장소({auth:session}:<userId>, Cluster 해시 태그로 목록 키와 같은 슬롯)
       # 접속 정보는 Spring 표준 환경 변수 SPRING_DATA_REDIS_HOST·SPRING_DATA_REDIS_PORT(클러스터는 SPRING_DATA_REDIS_CLUSTER_NODES)
@@ -144,6 +146,8 @@ logbook:
       - publicKey              # 생체 로그인 공개키
       - dih                    # 생체 챌린지 클레임의 기기 ID 해시
       - challengeId            # 생체 서명 챌린지 ID(일회용)
+      - customerName           # 결제 요청 고객 이름(개인정보)
+      - customerPhone          # 결제 요청 고객 휴대전화(개인정보)
 
 # 서버 오류 알림(Sentry, 사용자 결정 2026-12-13). 성능 추적은 OTel·ClickStack 이 맡아 Sentry 는 오류만 보낸다(traces-sample-rate 를 두지 않는다).
 # - DSN 은 환경 변수 SENTRY_DSN 으로만 받는다(이 파일·코드에 두지 않는다). 없으면 Sentry 자동 구성 전체가 꺼진다(테스트·로컬 기본).
