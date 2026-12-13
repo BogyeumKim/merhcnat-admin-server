@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
@@ -45,7 +46,8 @@ class PasswordServiceTest {
 	private final TokenProvider tokens = mock(TokenProvider.class);
 	private final AccountLockService accountLock =
 			new AccountLockService(users, mock(UserInfoRepository.class), sessions, authProps, clock);
-	private final PasswordService service = new PasswordService(users, accountLock, sessions, tokens, clock);
+	private final UserInfoRepository infos = mock(UserInfoRepository.class);
+	private final PasswordService service = new PasswordService(users, infos, accountLock, sessions, tokens, clock);
 
 	/** 이 토큰의 2단계 인증 완료 시각(auth_time). 비밀번호 변경으로 재발급해도 바뀌지 않아야 한다 */
 	private static final Instant AUTH_TIME = Instant.parse("2026-11-28T09:00:00Z");
@@ -88,9 +90,12 @@ class PasswordServiceTest {
 		AccessToken issued = AccessToken.with().value("new-token").jti("new-jti").expiresAt(Instant.parse("2026-11-30T00:00:00Z")).create();
 		given(tokens.createAccessToken(USER_ID, 1, "dvh", AUTH_TIME)).willReturn(issued); // 비밀번호만으로 recent-auth 창을 다시 열지 않는다
 
-		AccessToken token = service.change(auth, CURRENT, "Brand1234!");
+		given(infos.ensureAnalyticsId(eq(USER_ID), anyString())).willReturn("00000000-0000-4000-8000-000000000001");
 
-		assertThat(token).isSameAs(issued);
+		PasswordChangeResult result = service.change(auth, CURRENT, "Brand1234!");
+
+		assertThat(result.getAccessToken()).isSameAs(issued);
+		assertThat(result.getAnalyticsId()).isEqualTo("00000000-0000-4000-8000-000000000001");
 		verify(users).changePassword(eq(USER_ID), eq("Brand1234!"), any());
 		verify(sessions).start(USER_ID, issued, "dvh");
 	}

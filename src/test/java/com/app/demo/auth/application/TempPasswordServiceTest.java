@@ -39,7 +39,7 @@ class TempPasswordServiceTest {
 	private final AccountLockService accountLock =
 			new AccountLockService(users, mock(UserInfoRepository.class), sessions, authProps, CLOCK);
 	private final PasswordService passwordService =
-			new PasswordService(users, accountLock, sessions, mock(TokenProvider.class), CLOCK);
+			new PasswordService(users, mock(UserInfoRepository.class), accountLock, sessions, mock(TokenProvider.class), CLOCK);
 	private final TempPasswordService service = new TempPasswordService(users, accountLock, challenges, passwordService,
 			completion, new PasswordChangePolicy(authProps, CLOCK), CLOCK);
 

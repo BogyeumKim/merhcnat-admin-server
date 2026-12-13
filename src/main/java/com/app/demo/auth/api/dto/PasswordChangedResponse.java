@@ -1,6 +1,6 @@
 package com.app.demo.auth.api.dto;
 
-import com.app.demo.auth.domain.model.AccessToken;
+import com.app.demo.auth.application.PasswordChangeResult;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -18,7 +18,13 @@ public class PasswordChangedResponse {
 	/** 새 Access-Token(JWT) */
 	private final String accessToken;
 
-	public static PasswordChangedResponse from(AccessToken token) {
-		return PasswordChangedResponse.with().accessToken(token.getValue()).create();
+	/** 분석 사용자 ID(사용자마다 고정된 무작위 UUID v4). 로그인 완료 응답의 analyticsId 와 같은 값 */
+	private final String analyticsId;
+
+	public static PasswordChangedResponse from(PasswordChangeResult result) {
+		return PasswordChangedResponse.with()
+				.accessToken(result.getAccessToken().getValue())
+				.analyticsId(result.getAnalyticsId())
+				.create();
 	}
 }

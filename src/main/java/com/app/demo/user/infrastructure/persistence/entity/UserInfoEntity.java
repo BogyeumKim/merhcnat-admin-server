@@ -42,6 +42,9 @@ public class UserInfoEntity {
 	private String expoPushToken;
 	private LocalDateTime expoPushTokenUpdatedAt;
 
+	// 분석(Firebase Analytics) 사용자 ID: 사용자마다 고정된 무작위 UUID v4
+	private String analyticsId;
+
 	// 인증 진행 상태
 	private LocalDateTime lastLoginAt;
 	private LocalDateTime lockedAt;

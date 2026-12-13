@@ -123,6 +123,17 @@ class UserInfoRepositoryImpl implements UserInfoRepository {
 		mapper.update(null, byUser(userId).set(UserInfoEntity::getLastLoginAt, at));
 	}
 
+	@Override
+	public String ensureAnalyticsId(String userId, String candidate) {
+		mapper.update(null, byUser(userId).isNull(UserInfoEntity::getAnalyticsId).set(UserInfoEntity::getAnalyticsId, candidate));
+		UserInfoEntity e = mapper.selectOne(Wrappers.lambdaQuery(UserInfoEntity.class)
+				.select(UserInfoEntity::getAnalyticsId).eq(UserInfoEntity::getUserId, userId));
+		if (e == null || e.getAnalyticsId() == null) {
+			throw new IllegalStateException("user_info row missing for analytics id");
+		}
+		return e.getAnalyticsId();
+	}
+
 	/** ①·② 는 한 트랜잭션(반쯤 바뀐 기기 정보 방지). */
 	@Override
 	@Transactional

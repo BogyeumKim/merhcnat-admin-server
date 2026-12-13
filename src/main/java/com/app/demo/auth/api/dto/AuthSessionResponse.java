@@ -13,7 +13,7 @@ import org.jspecify.annotations.Nullable;
  * 로그인 완료(200, step=SUCCESS). 본문 최상위에 그대로 내려간다. deviceState: NONE | MATCH | CHANGED.
  * passwordChangeRequired 는 호환용(만료 비밀번호는 완료 전에 변경을 강제하므로 보통 false).
  */
-@JsonPropertyOrder({"step", "userId", "accessToken", "loginType", "userType", "deviceState", "passwordChangeRequired", "passwordChangeSkippable", "passwordChangedAt", "deviceSecret", "biometricEnrolled", "biometricKeyId"})
+@JsonPropertyOrder({"step", "userId", "accessToken", "loginType", "userType", "deviceState", "passwordChangeRequired", "passwordChangeSkippable", "passwordChangedAt", "deviceSecret", "biometricEnrolled", "biometricKeyId", "analyticsId"})
 @Getter
 @Builder(builderMethodName = "with", buildMethodName = "create")
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
@@ -57,6 +57,9 @@ public final class AuthSessionResponse implements AuthStepResponse {
 	 */
 	private final @Nullable String biometricKeyId;
 
+	/** 분석 사용자 ID(사용자마다 고정된 무작위 UUID v4, 소문자·하이픈). 앱은 Firebase Analytics setUserId 에 쓴다(로그인 아이디 대신) */
+	private final String analyticsId;
+
 	public static AuthSessionResponse from(SessionResult s, String accessToken) {
 		String deviceState = s.getDeviceState().name();
 		return AuthSessionResponse.with()
@@ -71,6 +74,7 @@ public final class AuthSessionResponse implements AuthStepResponse {
 				.deviceSecret(s.getDeviceSecret())
 				.biometricEnrolled(s.isBiometricEnrolled())
 				.biometricKeyId(s.getBiometricKeyId())
+				.analyticsId(s.getAnalyticsId())
 				.create();
 	}
 }

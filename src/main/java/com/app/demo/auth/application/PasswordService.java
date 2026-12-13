@@ -9,11 +9,13 @@ import com.app.demo.support.exception.BusinessException;
 import com.app.demo.support.exception.CommonErrorCode;
 import com.app.demo.support.security.AuthUser;
 import com.app.demo.user.domain.model.User;
+import com.app.demo.user.domain.repository.UserInfoRepository;
 import com.app.demo.user.domain.repository.UserRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -28,6 +30,7 @@ import org.springframework.stereotype.Service;
 public class PasswordService {
 
 	private final UserRepository users;
+	private final UserInfoRepository infos;
 	private final AccountLockService accountLock;
 	private final SessionService sessions;
 	private final TokenProvider tokens;
@@ -48,9 +51,9 @@ public class PasswordService {
 	/**
 	 * 로그인 사용자의 비밀번호 변경: 현재 비밀번호 확인 → 새 비밀번호 규칙/재사용 검사 → 저장(오류 횟수 초기화 포함) → 세션 교체.
 	 *
-	 * @return 교체된 세션의 새 Access-Token (응답 본문 accessToken 으로 내려간다)
+	 * @return 교체된 세션의 새 Access-Token(응답 본문 accessToken)과 분석 사용자 ID(analyticsId)
 	 */
-	public AccessToken change(AuthUser auth, String currentPassword, String newPassword) {
+	public PasswordChangeResult change(AuthUser auth, String currentPassword, String newPassword) {
 		// ── [1단계] 본인: 기기 바인딩 → 사용자 → 잠금·이용 가능 → 현재 비밀번호(오류 합산) ──
 		String deviceIdHash = requireDeviceBinding(auth);
 		User user = accountLock.requireUsable(auth.getUserId()); // 정지·삭제된 사용자는 남은 토큰으로 비밀번호를 바꿀 수 없다
@@ -62,7 +65,9 @@ public class PasswordService {
 
 		// ── [3단계] 변경: 저장(본인 확인이 끝났으므로 누적 오류 횟수도 함께 0) → 세션 교체 ──
 		users.changePassword(user.getUserId(), newPassword, LocalDateTime.now(clock));
-		return reissueSession(user, deviceIdHash, auth.getAuthTime());
+		String analyticsId = infos.ensureAnalyticsId(user.getUserId(), UUID.randomUUID().toString());
+		AccessToken token = reissueSession(user, deviceIdHash, auth.getAuthTime());
+		return PasswordChangeResult.of(token, analyticsId);
 	}
 
 	/**

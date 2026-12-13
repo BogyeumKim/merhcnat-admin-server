@@ -32,6 +32,9 @@ public class SessionResult {
 	/** 등록된 생체 키 ID 앞 8자(BiometricKey.shortId). 미등록이면 null */
 	private final @Nullable String biometricKeyId;
 
+	/** 분석(Firebase Analytics) 사용자 ID: 사용자마다 고정된 무작위 UUID v4 */
+	private final String analyticsId;
+
 	/** 이번 로그인으로 새로 발급한 기기 비밀키(원문). 로그인 완료마다 회전하며 앱이 SecureStore 에 보관한다 */
 	private final @Nullable String deviceSecret;
 }

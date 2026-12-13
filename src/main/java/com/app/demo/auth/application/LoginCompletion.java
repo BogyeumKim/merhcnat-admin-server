@@ -14,7 +14,9 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.core.retry.RetryPolicy;
@@ -61,13 +63,13 @@ class LoginCompletion {
 	 */
 	LoginStep.Completed completeVerified(User user, DeviceInfo device) {
 		String deviceSecret = RandomTokens.newToken();
-		String accessToken = finish(user, device, Sha256.hex(deviceSecret));
-		SessionResult session = session(user, user.getLoginTypeCode(), DeviceState.MATCH, deviceSecret);
+		String analyticsId = recordLogin(user.getUserId(), device, Sha256.hex(deviceSecret));
+		String accessToken = issueToken(user, device);
+		SessionResult session = session(user, user.getLoginTypeCode(), DeviceState.MATCH, deviceSecret, analyticsId);
 		return new LoginStep.Completed(session, accessToken);
 	}
 
-	private String finish(User user, DeviceInfo device, String deviceSecretHash) {
-		recordLogin(user.getUserId(), device, deviceSecretHash);
+	private String issueToken(User user, DeviceInfo device) {
 		String deviceIdHash = Sha256.hex(device.getDeviceId());
 		Instant authTime = clock.instant(); // 2단계 인증 완료 시각(OIDC auth_time). recent-auth 판정 기준
 		AccessToken token = tokens.createAccessToken(user.getUserId(), user.getUserType(), deviceIdHash, authTime);
@@ -76,20 +78,23 @@ class LoginCompletion {
 	}
 
 	/**
-	 * 로그인 성공 기록(DB). 세 UPDATE 가 함께 반영되거나 함께 취소된다(기기 ID 경합이면 트랜잭션 밖에서 한 번 재시도).
+	 * 로그인 성공 기록(DB). UPDATE 들이 함께 반영되거나 함께 취소된다(기기 ID 경합이면 트랜잭션 밖에서 한 번 재시도).
 	 * 그 사이 다른 요청으로 계정이 잠겼으면 잠금을 풀지 않고 400 ACCOUNT_LOCKED 로 전부 취소한다(토큰·세션도 만들지 않음).
+	 *
+	 * @return 분석 사용자 ID(첫 로그인 완료 때 한 번 만들고 이후 그대로)
 	 */
-	private void recordLogin(String userId, DeviceInfo device, String deviceSecretHash) {
+	private String recordLogin(String userId, DeviceInfo device, String deviceSecretHash) {
 		LocalDateTime now = LocalDateTime.now(clock);
-		DEVICE_CONFLICT_RETRY.invoke(() -> transactions.executeWithoutResult(_ -> {
+		return DEVICE_CONFLICT_RETRY.invoke(() -> Objects.requireNonNull(transactions.execute(_ -> {
 			accountLock.clearFailCount(userId);
 			infos.markLogin(userId, now);
 			infos.registerDevice(userId, device, deviceSecretHash);
-		}));
+			return infos.ensureAnalyticsId(userId, UUID.randomUUID().toString());
+		})));
 	}
 
 	/** 로그인 완료 응답용 세션 정보. 만료된 비밀번호는 완료 전에 변경을 강제하므로 passwordChangeRequired 는 보통 false 다. */
-	private SessionResult session(User user, @Nullable Integer loginType, DeviceState state, String deviceSecret) {
+	private SessionResult session(User user, @Nullable Integer loginType, DeviceState state, String deviceSecret, String analyticsId) {
 		boolean required = user.isPasswordExpired(LocalDateTime.now(clock), authProps.getPasswordExpireDays());
 		Optional<UserInfo> info = infos.find(user.getUserId()); // 기기 등록 반영 뒤에 읽는다(다른 기기로 바뀌었으면 생체 키는 이미 비워짐)
 		boolean biometricEnrolled = info.map(UserInfo::hasBiometricKey).orElse(false);
@@ -104,6 +109,7 @@ class LoginCompletion {
 				.deviceSecret(deviceSecret)
 				.biometricEnrolled(biometricEnrolled)
 				.biometricKeyId(biometricKeyId)
+				.analyticsId(analyticsId)
 				.create();
 	}
 }

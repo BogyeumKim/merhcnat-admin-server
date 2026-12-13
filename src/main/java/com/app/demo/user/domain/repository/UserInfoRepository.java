@@ -54,6 +54,14 @@ public interface UserInfoRepository {
 
 	void markLogin(String userId, LocalDateTime at);
 
+	/**
+	 * 분석 사용자 ID(사용자마다 고정된 무작위 값)를 돌려준다. 아직 없으면 candidate 를 저장한다 — 비어 있을 때만 쓰는 조건부 UPDATE 한 문장 뒤
+	 * 다시 읽으므로, 동시에 완료된 로그인도 같은 값 하나로 모인다. 이미 있으면 그대로 둔다(재설치·기기 변경과 무관).
+	 *
+	 * @throws IllegalStateException user_info 행이 없을 때(로그인 1단계에서 만들어지므로 완료 시점에는 항상 있다)
+	 */
+	String ensureAnalyticsId(String userId, String candidate);
+
 	// ── 기기 (1 사용자 = 1 기기 = 1 사용자) ──
 	/**
 	 * 로그인 완료 때 기기 등록(한 트랜잭션).

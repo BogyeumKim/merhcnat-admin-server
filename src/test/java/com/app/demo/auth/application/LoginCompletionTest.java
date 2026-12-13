@@ -3,6 +3,7 @@ package com.app.demo.auth.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
@@ -32,6 +33,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DuplicateKeyException;
@@ -47,6 +49,8 @@ class LoginCompletionTest {
 
 	private static final String USER_ID = "unit_user";
 	private static final DeviceInfo DEVICE = DeviceInfo.of("device-1", "ANDROID", null, null, null);
+	private static final String ANALYTICS_ID = "00000000-0000-4000-8000-000000000003";
+	private static final String UUID_V4 = "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
 
 	private final Clock clock = Clock.fixed(Instant.parse("2026-11-29T00:00:00Z"), ZoneId.of("Asia/Seoul"));
 	private final AccountLockService accountLock = mock(AccountLockService.class);
@@ -64,6 +68,22 @@ class LoginCompletionTest {
 	@BeforeEach
 	void setUp() {
 		given(tokens.createAccessToken(eq(USER_ID), eq(1), any(), any())).willReturn(token);
+		given(infos.ensureAnalyticsId(eq(USER_ID), anyString())).willReturn(ANALYTICS_ID);
+	}
+
+	@Test
+	@DisplayName("분석 사용자 ID: 같은 DB 트랜잭션에서 무작위 UUID v4 후보로 ensureAnalyticsId 를 부르고, 저장된 값을 응답에 싣는다")
+	void completionCarriesStoredAnalyticsId() {
+		LoginStep.Completed completed = completion.completeVerified(user, DEVICE);
+
+		ArgumentCaptor<String> candidate = ArgumentCaptor.forClass(String.class);
+		InOrder order = inOrder(infos, sessions);
+		order.verify(infos).registerDevice(eq(USER_ID), eq(DEVICE), any());
+		order.verify(infos).ensureAnalyticsId(eq(USER_ID), candidate.capture());
+		order.verify(sessions).start(eq(USER_ID), eq(token), any()); // 토큰·세션은 DB 기록(분석 ID 포함) 뒤
+		assertThat(candidate.getValue()).matches(UUID_V4);
+		assertThat(completed.getSession().getAnalyticsId()).isEqualTo(ANALYTICS_ID); // 후보가 아니라 저장된 값
+		assertThat(txManager.commits).isEqualTo(1);
 	}
 
 	@Test

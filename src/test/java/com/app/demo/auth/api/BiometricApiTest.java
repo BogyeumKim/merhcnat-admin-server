@@ -139,6 +139,25 @@ class BiometricApiTest {
 	}
 
 	@Test
+	@DisplayName("로그인 완료 응답의 analyticsId 는 UUID v4 이고, 같은 사용자의 다음 로그인 완료에도 같은 값이다(DB 에 한 번 저장)")
+	void analyticsIdIsStableAcrossLogins() throws Exception {
+		enroll();
+		String first = mvc.perform(post("/api/auth/biometric/verify").contentType(MediaType.APPLICATION_JSON)
+						.content(signedVerify(login(DEVICE_SECRET))))
+				.andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString();
+		String analyticsId = JsonPath.read(first, "$.analyticsId");
+		assertThat(analyticsId).matches("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}");
+
+		String rotated = JsonPath.read(first, "$.deviceSecret");
+		mvc.perform(post("/api/auth/biometric/verify").contentType(MediaType.APPLICATION_JSON)
+						.content(signedVerify(login(rotated), rotated)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.analyticsId").value(analyticsId));
+		assertThat(infos.ensureAnalyticsId(USER, "00000000-0000-4000-8000-00000000bb01")).isEqualTo(analyticsId); // 저장된 값 그대로
+	}
+
+	@Test
 	@DisplayName("MFA 챌린지가 이미 소진된 시도(OTP 로 끝난 경우와 같음)의 biometric/verify 는 401 CHALLENGE_EXPIRED")
 	void consumedAttemptRejected() throws Exception {
 		enroll();
@@ -242,9 +261,13 @@ class BiometricApiTest {
 
 	/** 로그인 응답의 biometric 을 이 테스트 키로 서명한 verify 요청 본문 */
 	private String signedVerify(String login) {
+		return signedVerify(login, DEVICE_SECRET);
+	}
+
+	private String signedVerify(String login, String deviceSecret) {
 		return "{\"challengeToken\":\"%s\",\"challengeId\":\"%s\",\"jws\":\"%s\",\"deviceSecret\":\"%s\"}".formatted(
 				challengeToken(login), JsonPath.read(login, "$.biometric.challengeId"),
-				BiometricTestKeys.jws(pair, claims(login), clock.instant()), DEVICE_SECRET);
+				BiometricTestKeys.jws(pair, claims(login), clock.instant()), deviceSecret);
 	}
 
 	private static String challengeToken(String login) {

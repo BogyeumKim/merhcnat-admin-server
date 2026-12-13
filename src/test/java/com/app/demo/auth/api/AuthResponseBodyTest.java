@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.app.demo.auth.application.LoginService;
 import com.app.demo.auth.application.LoginStep;
+import com.app.demo.auth.application.PasswordChangeResult;
 import com.app.demo.auth.application.PasswordService;
 import com.app.demo.auth.application.SessionResult;
 import com.app.demo.auth.infrastructure.redis.SessionStore;
@@ -36,6 +37,8 @@ import org.springframework.test.web.servlet.MockMvc;
 @SpringBootTest
 @AutoConfigureMockMvc
 class AuthResponseBodyTest {
+
+	private static final String ANALYTICS_ID = "00000000-0000-4000-8000-000000000002";
 
 	private static final String USER = "body_token_test";
 	private static final String LOGIN_BODY = """
@@ -65,7 +68,8 @@ class AuthResponseBodyTest {
 	@Test
 	@DisplayName("로그인 완료(SUCCESS)는 본문 accessToken 으로 토큰을 주고 Access-Token 헤더는 없다")
 	void loginSuccessPutsTokenInBody() throws Exception {
-		SessionResult session = SessionResult.with().userId(USER).loginType(1).userType(1).deviceState(DeviceState.MATCH).create();
+		SessionResult session = SessionResult.with().userId(USER).loginType(1).userType(1).deviceState(DeviceState.MATCH)
+				.analyticsId(ANALYTICS_ID).create();
 		given(loginService.login(any())).willReturn(new LoginStep.Completed(session, "issued.jwt.token"));
 
 		mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(LOGIN_BODY))
@@ -73,22 +77,25 @@ class AuthResponseBodyTest {
 				.andExpect(jsonPath("$.step").value("SUCCESS"))
 				.andExpect(jsonPath("$.userId").value(USER))
 				.andExpect(jsonPath("$.accessToken").value("issued.jwt.token"))
+				.andExpect(jsonPath("$.analyticsId").value(ANALYTICS_ID))
 				.andExpect(header().doesNotExist("Access-Token"));
 	}
 
 	@Test
-	@DisplayName("비밀번호 변경 성공은 data.accessToken 으로 새 토큰을 주고 Access-Token 헤더는 없다")
+	@DisplayName("비밀번호 변경 성공은 본문 accessToken·analyticsId 로 새 토큰을 주고 Access-Token 헤더는 없다")
 	void passwordChangePutsNewTokenInBody() throws Exception {
 		AccessToken current = tokens.createAccessToken(USER, 1, "body-device", Instant.now());
 		sessions.save(USER, Session.with().jti(current.getJti()).issuedAt(Instant.now()).create(), Duration.ofMinutes(5));
+		AccessToken reissued = AccessToken.with().value("new.jwt.token").jti("new-jti").expiresAt(Instant.now().plusSeconds(60)).create();
 		given(passwordService.change(any(AuthUser.class), anyString(), anyString()))
-				.willReturn(AccessToken.with().value("new.jwt.token").jti("new-jti").expiresAt(Instant.now().plusSeconds(60)).create());
+				.willReturn(PasswordChangeResult.of(reissued, ANALYTICS_ID));
 
 		mvc.perform(post("/api/users/me/password").header("Authorization", "Bearer " + current.getValue())
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{\"currentPassword\":\"Test1234!\",\"newPassword\":\"Abcd1234!\"}"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.accessToken").value("new.jwt.token"))
+				.andExpect(jsonPath("$.analyticsId").value(ANALYTICS_ID))
 				.andExpect(header().doesNotExist("Access-Token"));
 	}
 }

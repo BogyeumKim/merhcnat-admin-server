@@ -2,8 +2,8 @@ package com.app.demo.auth.api;
 
 import com.app.demo.auth.api.dto.PasswordChangeRequest;
 import com.app.demo.auth.api.dto.PasswordChangedResponse;
+import com.app.demo.auth.application.PasswordChangeResult;
 import com.app.demo.auth.application.PasswordService;
-import com.app.demo.auth.domain.model.AccessToken;
 import com.app.demo.support.security.AuthUser;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -33,8 +33,8 @@ public class PasswordController {
 
 		log.info("Password change received");
 
-		AccessToken token = passwordService.change(user, request.getCurrentPassword(), request.getNewPassword());
+		PasswordChangeResult result = passwordService.change(user, request.getCurrentPassword(), request.getNewPassword());
 
-		return PasswordChangedResponse.from(token);
+		return PasswordChangedResponse.from(result);
 	}
 }

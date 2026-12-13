@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 /** 로컬 DB 에 임시 사용자를 만들어 OTP·챌린지 컬럼 갱신을 확인한다(끝나면 삭제, user_info 는 cascade). */
@@ -42,8 +43,12 @@ class UserInfoRepositoryImplTest {
 	@Autowired
 	UserInfoMapper infoMapper;
 
+	@Autowired
+	JdbcTemplate jdbc;
+
 	@BeforeEach
 	void setUp() {
+		ensureAnalyticsIdColumn();
 		userMapper.deleteById(USER_ID);
 		userMapper.deleteById(OTHER_USER_ID);
 		infoMapper.deleteById(USER_ID);
@@ -66,6 +71,40 @@ class UserInfoRepositoryImplTest {
 				.create();
 		userMapper.insert(user);
 		infos.findOrCreate(userId);
+	}
+
+	/** 로컬 user_info 에 analytics_id 가 없으면 ddl_user_info.sql 하단 ALTER(2026-12-13)와 같은 문장을 적용한다 */
+	private void ensureAnalyticsIdColumn() {
+		Integer columns = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.COLUMNS"
+				+ " WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user_info' AND COLUMN_NAME = 'analytics_id'", Integer.class);
+		if (columns != null && columns == 0) {
+			jdbc.execute("ALTER TABLE user_info"
+					+ " ADD COLUMN analytics_id char(36) NULL COMMENT '분석(Firebase Analytics) 사용자 ID: 사용자마다 고정된 무작위 UUID v4'"
+					+ " AFTER expo_push_token_updated_at,"
+					+ " ADD CONSTRAINT uq_user_info_analytics_id UNIQUE (analytics_id)");
+		}
+	}
+
+	@Test
+	@DisplayName("분석 사용자 ID: 비어 있으면 후보를 저장하고, 이미 있으면 다른 후보로 다시 불러도 처음 값을 그대로 돌려준다")
+	void ensureAnalyticsIdKeepsFirstValue() {
+		String first = "00000000-0000-4000-8000-00000000aa01";
+		String second = "00000000-0000-4000-8000-00000000aa02";
+
+		assertThat(infos.ensureAnalyticsId(USER_ID, first)).isEqualTo(first);
+		assertThat(infos.ensureAnalyticsId(USER_ID, second)).isEqualTo(first); // 동시에 완료된 두 번째 로그인도 같은 값으로 모인다
+		assertThat(infoMapper.selectById(USER_ID).getAnalyticsId()).isEqualTo(first);
+	}
+
+	@Test
+	@DisplayName("분석 사용자 ID 는 사용자마다 달라야 한다(UNIQUE), user_info 행이 없으면 IllegalStateException")
+	void analyticsIdIsUniqueAndNeedsRow() {
+		String value = "00000000-0000-4000-8000-00000000aa03";
+		insertUser(OTHER_USER_ID, 1);
+		infos.ensureAnalyticsId(USER_ID, value);
+
+		assertThatThrownBy(() -> infos.ensureAnalyticsId(OTHER_USER_ID, value)).isInstanceOf(DuplicateKeyException.class);
+		assertThatThrownBy(() -> infos.ensureAnalyticsId("zz_no_such_info_row", value)).isInstanceOf(IllegalStateException.class);
 	}
 
 	@Test
