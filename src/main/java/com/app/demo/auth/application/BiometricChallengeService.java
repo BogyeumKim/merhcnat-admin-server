@@ -7,10 +7,9 @@ import com.app.demo.auth.domain.model.BiometricChallenge;
 import com.app.demo.auth.domain.model.BiometricKey;
 import com.app.demo.auth.domain.model.BiometricPurpose;
 import com.app.demo.auth.domain.model.BiometricSigningClaims;
-import java.security.SecureRandom;
+import com.app.demo.support.security.RandomTokens;
 import java.time.Clock;
 import java.time.Duration;
-import java.util.Base64;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
@@ -20,9 +19,6 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 class BiometricChallengeService {
-
-	private static final SecureRandom RANDOM = new SecureRandom();
-	private static final int CHALLENGE_ID_BYTES = 32;
 
 	private final BiometricChallengeStore store;
 	private final BiometricProperties props;
@@ -38,7 +34,7 @@ class BiometricChallengeService {
 			@Nullable String enrolledKeyId) {
 		long ttlSeconds = props.getChallengeTtlSeconds();
 		BiometricChallenge challenge = BiometricChallenge.with()
-				.challengeId(newChallengeId())
+				.challengeId(RandomTokens.newToken())
 				.purpose(purpose)
 				.deviceIdHash(deviceIdHash)
 				.userId(userId)
@@ -70,12 +66,5 @@ class BiometricChallengeService {
 				.purpose(challenge.getPurpose().name())
 				.dih(challenge.getDeviceIdHash())
 				.create();
-	}
-
-	/** 256bit 난수 → base64url(패딩 없음) */
-	private static String newChallengeId() {
-		byte[] bytes = new byte[CHALLENGE_ID_BYTES];
-		RANDOM.nextBytes(bytes);
-		return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
 	}
 }

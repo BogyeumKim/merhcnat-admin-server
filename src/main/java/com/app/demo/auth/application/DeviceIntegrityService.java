@@ -9,11 +9,10 @@ import com.app.demo.auth.infrastructure.integrity.DeviceIntegrityVerifier;
 import com.app.demo.support.exception.BusinessException;
 import com.app.demo.support.exception.ErrorCode;
 import com.app.demo.support.security.AuthAuditContext;
+import com.app.demo.support.security.RandomTokens;
 import com.app.demo.support.security.Sha256;
 import com.app.demo.user.domain.model.DeviceInfo;
-import java.security.SecureRandom;
 import java.time.Duration;
-import java.util.Base64;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
@@ -31,16 +30,13 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class DeviceIntegrityService {
 
-	private static final SecureRandom RANDOM = new SecureRandom();
-	private static final int NONCE_BYTES = 32;
-
 	private final IntegrityNonceStore nonces;
 	private final DeviceIntegrityVerifier verifier;
 	private final IntegrityProperties props;
 
 	/** 이 기기에서만 한 번 쓸 수 있는 nonce 를 발급한다. */
 	public IntegrityNonce issueNonce(String deviceId) {
-		String nonce = newNonce();
+		String nonce = RandomTokens.newToken();
 		long ttlSeconds = props.getNonceTtlSeconds();
 		nonces.save(nonce, Sha256.hex(deviceId), Duration.ofSeconds(ttlSeconds));
 		return IntegrityNonce.of(nonce, ttlSeconds);
@@ -71,12 +67,5 @@ public class DeviceIntegrityService {
 			return IntegrityVerdict.FAILED;
 		}
 		return verifier.verify(device.getPlatform(), proof);
-	}
-
-	/** 256bit 난수 → base64url(패딩 없음) */
-	private static String newNonce() {
-		byte[] bytes = new byte[NONCE_BYTES];
-		RANDOM.nextBytes(bytes);
-		return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
 	}
 }

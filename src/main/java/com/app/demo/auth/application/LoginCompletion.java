@@ -3,18 +3,17 @@ package com.app.demo.auth.application;
 import com.app.demo.auth.infrastructure.jwt.TokenProvider;
 import com.app.demo.auth.domain.model.AccessToken;
 import com.app.demo.auth.domain.model.BiometricKey;
+import com.app.demo.support.security.RandomTokens;
 import com.app.demo.support.security.Sha256;
 import com.app.demo.user.domain.model.DeviceInfo;
 import com.app.demo.user.domain.model.DeviceState;
 import com.app.demo.user.domain.model.User;
 import com.app.demo.user.domain.model.UserInfo;
 import com.app.demo.user.domain.repository.UserInfoRepository;
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.util.Base64;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
@@ -35,9 +34,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Component
 @RequiredArgsConstructor
 class LoginCompletion {
-
-	private static final SecureRandom RANDOM = new SecureRandom();
-	private static final int DEVICE_SECRET_BYTES = 32;
 
 	/**
 	 * 기기 ID 경합 재시도: 두 계정이 같은 기기 ID 로 동시에 완료하면 UNIQUE 위반 또는 교착(1213·40001 → PessimisticLocking 계열)이 난다.
@@ -64,7 +60,7 @@ class LoginCompletion {
 	 * 새 기기 비밀키를 발급한다(로그인마다 회전, 같은 기기면 생체 키는 유지).
 	 */
 	LoginStep.Completed completeVerified(User user, DeviceInfo device) {
-		String deviceSecret = newDeviceSecret();
+		String deviceSecret = RandomTokens.newToken();
 		String accessToken = finish(user, device, Sha256.hex(deviceSecret));
 		SessionResult session = session(user, user.getLoginTypeCode(), DeviceState.MATCH, deviceSecret);
 		return new LoginStep.Completed(session, accessToken);
@@ -109,12 +105,5 @@ class LoginCompletion {
 				.biometricEnrolled(biometricEnrolled)
 				.biometricKeyId(biometricKeyId)
 				.create();
-	}
-
-	/** 256bit 난수 → base64url(패딩 없음) */
-	private static String newDeviceSecret() {
-		byte[] bytes = new byte[DEVICE_SECRET_BYTES];
-		RANDOM.nextBytes(bytes);
-		return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
 	}
 }
