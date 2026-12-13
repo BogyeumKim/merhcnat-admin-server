@@ -51,3 +51,6 @@ application-*.properties
 
 ### 프로젝트 정책: md 문서는 사용자가 허가한 것만 올린다 (허가 시 git add -f) ###
 *.md
+
+# Sentry 업로드 토큰(로컬 전용, 커밋 금지)
+.sentryclirc

@@ -9,7 +9,7 @@ logging:
       console: ecs
     ecs:
       service:
-        environment: prod   # service.name 은 spring.application.name(demo)이 기본으로 들어간다
+        environment: production   # Sentry environment 와 같은 이름. service.name 은 spring.application.name(merchant-server)
 
 sentry:
-  environment: prod   # 오류 알림 환경 이름(DSN 은 환경 변수 SENTRY_DSN)
+  environment: production   # 오류 알림 환경 이름(앱과 같은 production, DSN 은 환경 변수 SENTRY_DSN)

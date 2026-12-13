@@ -5,6 +5,7 @@ plugins {
 	id 'org.springframework.boot' version '4.1.3'          // 항상 Spring Boot 4+ 유지
 	id 'io.spring.dependency-management' version '1.1.7'
 	id 'net.ltgt.errorprone' version '5.2.0'                // NullAway 실행용 Error Prone 플러그인
+	id 'io.sentry.jvm.gradle' version '6.29.0'              // Sentry 소스 컨텍스트(스택트레이스에 소스 줄) 업로드
 }
 
 group = 'com.app'
@@ -78,6 +79,43 @@ tasks.named('test') {
 // 로컬 실행(./gradlew bootRun)은 local 프로필로 뜬다. 배포 jar 에는 기본 프로필이 없다
 tasks.named('bootRun') {
 	systemProperty 'spring.profiles.active', 'local'
+}
+
+// 빌드 정보(META-INF/build-info.properties): build.name·build.version·build.commit → sentry.release
+// = merchant-server@<version>+<git 짧은 SHA>(Sentry 권장 package@version+build). git 이 없으면 unknown.
+// build.time 은 넣지 않는다(빌드마다 바뀌어 up-to-date·캐시가 깨짐).
+def gitShortSha = providers.exec {
+	commandLine 'git', 'rev-parse', '--short', 'HEAD'
+	ignoreExitValue = true
+}.standardOutput.asText.map { it.trim() ?: 'unknown' }.orElse('unknown')
+
+springBoot {
+	buildInfo {
+		excludes = ['time']
+		properties {
+			additional = ['commit': gitShortSha]
+		}
+	}
+}
+
+// Sentry 소스 컨텍스트: src/main/java 소스 번들을 만들어 올리고, 번들 ID 를 jar(sentry-debug-meta.properties)에 넣는다.
+// 토큰은 환경 변수 SENTRY_AUTH_TOKEN(CI) 또는 저장소 루트의 .sentryclirc(로컬, git 제외 — sentry-cli 가 직접 읽음).
+// 둘 다 없으면 업로드만 건너뛰고 빌드는 그대로 성공한다. SDK 는 위 dependencies 의 버전을 쓴다(자동 설치 끔).
+def sentryTokenPresent = System.getenv('SENTRY_AUTH_TOKEN') != null || file('.sentryclirc').exists()
+sentry {
+	org = 'korpay-za'
+	projectName = 'merchant-server'
+	includeSourceContext = true
+	autoUploadSourceContext = sentryTokenPresent
+	includeDependenciesReport = false
+	telemetry = false
+	autoInstallation {
+		enabled = false
+	}
+}
+// 번들에는 운영 코드(src/main/java)만 넣는다(플러그인 기본은 테스트 소스까지 모음). 설정·SQL·문서·.sentryclirc 는 들어가지 않는다
+tasks.named('sentryCollectSourcesJava') {
+	sourceDirs.setFrom(sourceSets.main.java.srcDirs)
 }
 
 // 개발용 설정(DB 비밀번호·고정 OTP·개발 키)은 배포 jar 에 넣지 않는다

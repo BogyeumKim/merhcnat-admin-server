@@ -18,8 +18,10 @@ import com.app.demo.support.exception.CommonErrorCode;
 import io.sentry.Hint;
 import io.sentry.ITransportFactory;
 import io.sentry.NoOpTransportFactory;
+import io.sentry.Sentry;
 import io.sentry.SentryEvent;
 import io.sentry.SentryLevel;
+import io.sentry.SentryOptions;
 import io.sentry.protocol.Request;
 import io.sentry.protocol.SentryException;
 import jakarta.servlet.http.Cookie;
@@ -69,6 +71,15 @@ class SentryReportingTest {
 
 	@MockitoBean
 	AppStatusSnapshot snapshot;
+
+	@Test
+	@DisplayName("release 는 merchant-server@<Gradle 버전>+<git 짧은 SHA>, environment 는 기본 local")
+	void releaseAndEnvironmentFollowSentryNaming() {
+		SentryOptions options = Sentry.getCurrentScopes().getOptions();
+
+		assertThat(options.getRelease()).matches("merchant-server@[^+@]+\\+([0-9a-f]{7,40}|unknown)");
+		assertThat(options.getEnvironment()).isEqualTo("local");
+	}
 
 	@TestConfiguration
 	static class NoOpTransport {
