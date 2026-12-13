@@ -10,7 +10,6 @@ import com.app.demo.support.exception.BusinessException;
 import com.app.demo.support.security.AuthAuditContext;
 import com.app.demo.support.security.Sha256;
 import com.app.demo.user.domain.model.DeviceInfo;
-import com.app.demo.user.domain.model.LoginType;
 import com.app.demo.user.domain.model.PasswordChangeReason;
 import com.app.demo.user.domain.model.User;
 import com.app.demo.user.domain.model.UserInfo;
@@ -62,7 +61,7 @@ public class BiometricVerifyService {
 		if (!info.isTrustedDevice(device.getDeviceId(), cmd.getDeviceSecret())) {
 			throw invalid(Failure.DEVICE_SECRET_MISMATCH);
 		}
-		if (user.loginType().filter(t -> t == LoginType.MESSAGE).isEmpty()) {
+		if (!user.usesMessageLogin()) {
 			throw invalid(Failure.LOGIN_TYPE);
 		}
 		String publicKey = info.getBioPublicKey();

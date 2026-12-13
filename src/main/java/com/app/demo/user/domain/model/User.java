@@ -124,4 +124,9 @@ public class User {
 	public Optional<LoginType> loginType() {
 		return LoginType.fromCode(loginTypeCode);
 	}
+
+	/** 카카오/SMS/이메일 인증 계정인지(생체·본인 확인 인증번호를 쓸 수 있는 유형) */
+	public boolean usesMessageLogin() {
+		return loginType().filter(type -> type == LoginType.MESSAGE).isPresent();
+	}
 }

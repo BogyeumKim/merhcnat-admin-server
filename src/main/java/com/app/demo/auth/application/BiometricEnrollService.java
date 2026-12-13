@@ -12,7 +12,6 @@ import com.app.demo.support.security.AuthAuditContext;
 import com.app.demo.support.security.AuthUser;
 import com.app.demo.support.security.Sha256;
 import com.app.demo.user.domain.exception.UserErrorCode;
-import com.app.demo.user.domain.model.LoginType;
 import com.app.demo.user.domain.model.User;
 import com.app.demo.user.domain.model.UserInfo;
 import com.app.demo.user.domain.policy.DevicePolicy;
@@ -80,7 +79,7 @@ public class BiometricEnrollService {
 
 		// ── [3단계] 계정: 이용 가능(잠금·정지 아님) + 로그인 유형 MESSAGE 만(TOTP 는 매번 OTP 라 생체 로그인 대상이 아님) ──
 		User user = accountLock.requireUsable(auth.getUserId());
-		if (user.loginType().filter(type -> type == LoginType.MESSAGE).isEmpty()) {
+		if (!user.usesMessageLogin()) {
 			throw new BusinessException(AuthErrorCode.UNSUPPORTED_LOGIN_TYPE);
 		}
 

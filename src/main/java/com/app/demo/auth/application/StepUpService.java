@@ -155,7 +155,7 @@ public class StepUpService {
 	 */
 	private User messageUser(AuthUser auth) {
 		User user = accountLock.requireUsable(auth.getUserId());
-		if (user.loginType().filter(type -> type == LoginType.MESSAGE).isEmpty()) {
+		if (!user.usesMessageLogin()) {
 			throw new BusinessException(AuthErrorCode.UNSUPPORTED_LOGIN_TYPE);
 		}
 		return user;
