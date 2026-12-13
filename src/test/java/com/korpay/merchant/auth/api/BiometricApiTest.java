@@ -198,8 +198,8 @@ class BiometricApiTest {
 		String login = login(DEVICE_SECRET);
 
 		assertThat((Integer) JsonPath.read(login, "$.biometric.expiresInSeconds")).isEqualTo(120);
-		assertThat((String) JsonPath.read(login, "$.biometric.claims.aud")).isEqualTo("demo-api");
-		assertThat((String) JsonPath.read(login, "$.biometric.claims.azp")).isEqualTo("app.demo.merchant");
+		assertThat((String) JsonPath.read(login, "$.biometric.claims.aud")).isEqualTo("merchant-api");
+		assertThat((String) JsonPath.read(login, "$.biometric.claims.azp")).isEqualTo("korpay-merchant-app");
 		assertThat((String) JsonPath.read(login, "$.biometric.claims.purpose")).isEqualTo("LOGIN");
 		assertThat((String) JsonPath.read(login, "$.biometric.claims.dih")).isEqualTo(Sha256.hex(DEVICE_ID));
 		assertThat((String) JsonPath.read(login, "$.biometric.claims.nonce")).isEqualTo(JsonPath.read(login, "$.biometric.challengeId"));

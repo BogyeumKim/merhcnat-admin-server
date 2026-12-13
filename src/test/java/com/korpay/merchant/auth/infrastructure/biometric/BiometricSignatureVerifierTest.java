@@ -36,8 +36,8 @@ class BiometricSignatureVerifierTest {
 	private static final BiometricSigningClaims EXPECTED =
 			BiometricSigningClaims.with()
 					.nonce("nonce-1")
-					.aud("demo-api")
-					.azp("app.demo.merchant")
+					.aud("merchant-api")
+					.azp("korpay-merchant-app")
 					.purpose("LOGIN")
 					.dih("device-hash")
 					.create();
@@ -96,7 +96,7 @@ class BiometricSignatureVerifierTest {
 	void audienceAndMissingClaims() {
 		String otherAud = BiometricTestKeys.sign(pair, new JWSHeader(JWSAlgorithm.ES256), claims().audience("other-api").build());
 		String multiAud = BiometricTestKeys.sign(pair, new JWSHeader(JWSAlgorithm.ES256),
-				claims().audience(List.of("demo-api", "other-api")).build());
+				claims().audience(List.of("merchant-api", "other-api")).build());
 		String noNonce = BiometricTestKeys.sign(pair, new JWSHeader(JWSAlgorithm.ES256), claims().claim("nonce", null).build());
 		String noIat = BiometricTestKeys.sign(pair, new JWSHeader(JWSAlgorithm.ES256), claims().issueTime(null).build());
 
